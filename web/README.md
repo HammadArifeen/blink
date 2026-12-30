@@ -19,7 +19,10 @@ In WebStorm, open the repository folder and run **Play Blink**. **Check everythi
 
 1. **Glimpse.** The map lights up for about a second.
 2. **Dark.** The squad keeps moving. You hear and see one or two footsteps.
-3. **Trap.** You have three. Press to place; hold to make a trap smaller and worth up to five times more.
+3. **Act.** There is one gesture for each move:
+   - **Hold** to set a trap. You have three. A trap shrinks as you hold, and small ones pay up to five times more.
+   - **Swipe** across a bridge to shut it, once a round, from round two. Whoever runs into the gate knocks, turns back and takes the shortest way round.
+   - **Tap** to light a flare, once a round, from round three. You see whoever is there, but they bolt ahead.
 4. **Lights on.** The round replays with trails, then your traps close. Catch three of five to win the round.
 
 First-time players get a short hands-on practice, which they can skip. There are six rounds, with a side switch at half time. In the last round the squad may break its habit.
@@ -30,7 +33,7 @@ Saved scores keep the whole run. Press **Duel** beside a score to face the same 
 
 **Two players** starts *Duel in the dark*. One person steers the squad with the keyboard and the other sets traps with the mouse. They swap after three rounds. It needs both a keyboard and a mouse, and duel scores don't go on the scoreboard.
 
-On your own, you can play with a mouse, a touch screen or a keyboard: arrow keys or WASD to aim, Space or Enter to trap. On a phone held upright, the map turns so the squad runs up the screen, and a magnifier shows what your finger covers.
+On your own, you can play with a mouse, a touch screen or a keyboard: arrow keys or WASD to aim, hold Space or Enter to trap, tap it for a flare, and G to shut the bridge under the cursor. On a phone held upright, the map turns so the squad runs up the screen, and a magnifier shows what your finger covers.
 
 ## Make a squad
 
@@ -57,6 +60,7 @@ While somebody plays, that screen becomes a live view for the crowd, who can see
 | `src/game/steer.ts` | Movement of a squad that a person steers, and the duel's rounds. |
 | `src/game/upright.ts` | Turns the picture for phones. The match itself doesn't change. |
 | `src/game/lesson.ts` | The practice rounds. |
+| `src/game/tools.ts` | What a gate and a flare do to a round. |
 | `src/game/read.ts` | Works out how well the player read the squad. |
 | `src/game/autoplay.ts` | Plays the demo. |
 | `src/game/live.ts` | Sends the match to the crowd's screen and rebuilds it there. |

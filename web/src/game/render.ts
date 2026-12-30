@@ -3,11 +3,13 @@ import type { GameMap, Pt } from './maps.ts'
 import { WORLD, sizeOf } from './maps.ts'
 import type { Scene } from './scene.ts'
 import type { RoundPlan, Runner, Trap } from './sim.ts'
-import { TRAP, runnerAt, trapAfterHold } from './sim.ts'
+import { FLARE, TAP, TRAP, runnerAt, trapAfterHold } from './sim.ts'
 import type { Lean, Theme } from './sky.ts'
 import { DARK, LIT, drawParty, drawSky, picture } from './sky.ts'
 import type { Squad } from './squads.ts'
 import type { Herd } from './steer.ts'
+import type { Shut } from './tools.ts'
+import { along, swiped } from './tools.ts'
 import { turnPlan, turnScene } from './upright.ts'
 
 const INK = '#06202f'
@@ -257,6 +259,54 @@ function drawTrap(c: CanvasRenderingContext2D, t: Trap, theme: Theme, scale: num
   c.fillText(`×${t.mult}`, label.x, label.y)
 }
 
+/** A striped barrier across a bridge. `grow` runs it out from the middle, and `push` is a knock from one side. */
+function drawGate(c: CanvasRenderingContext2D, map: GameMap, shut: Shut, theme: Theme, grow = 1, push = 0, bad = false) {
+  const u = along(map, shut)
+  const reach = 40 * grow
+  c.save()
+  c.translate(shut.x + u.x * push, shut.y + u.y * push)
+  c.rotate(Math.atan2(u.x, -u.y))
+  c.lineCap = 'round'
+  const line = (width: number, color: string) => {
+    c.lineWidth = width
+    c.strokeStyle = color
+    c.beginPath()
+    c.moveTo(-reach, 0)
+    c.lineTo(reach, 0)
+    c.stroke()
+  }
+  line(23, theme === LIT ? '#fff' : INK)
+  line(15, bad ? '#ff8078' : BLUE)
+  c.lineCap = 'butt'
+  c.setLineDash([9, 11])
+  c.lineDashOffset = -5.5
+  line(15, '#e4f5fc')
+  c.setLineDash([])
+  for (const side of [-reach, reach]) {
+    circle(c, { x: side, y: 0 }, 11)
+    c.fillStyle = theme === LIT ? INK : '#e4f5fc'
+    c.fill()
+  }
+  c.restore()
+}
+
+/** The gate as it stands at this moment of the round: dropping in, then shaken by every knock. */
+function drawShut(c: CanvasRenderingContext2D, plan: RoundPlan, clock: number, theme: Theme) {
+  const { gate } = plan
+  if (!gate || clock < gate.t) return
+  const since = Math.min(...gate.knocks.map((k) => clock - k).filter((s) => s >= 0), 9)
+  const push = since < 0.4 ? Math.sin(since * 38) * 7 * (1 - since / 0.4) : 0
+  drawGate(c, plan.map, gate, theme, spring(clamp01((clock - gate.t) / 0.26)), push)
+  for (const [from, color] of [[gate.t, '0 174 239'], ...gate.knocks.map((k) => [k, '255 214 102'])] as [number, string][]) {
+    const f = (clock - from) / 0.55
+    if (f <= 0 || f >= 1) continue
+    circle(c, gate, 30 + easeOut(f) * 48)
+    c.lineWidth = 5 * (1 - f)
+    c.strokeStyle = `rgb(${color} / ${(1 - f) * 0.85})`
+    c.stroke()
+  }
+}
+
 function pop(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color = INK) {
   c.textAlign = 'center'
   c.textBaseline = 'middle'
@@ -328,11 +378,17 @@ export class Renderer {
     }
     world()
     if (m.phase === 'snap') this.payouts(c, m)
-    if (this.finger && m.aim) {
+    if (this.finger && m.aim && !m.aim.empty && !this.unsure(m)) {
       const { at, held } = m.aim
       screen()
       this.loupe(c, { x: v.dx + at.x * v.scale, y: v.dy + at.y * v.scale }, trapAfterHold(at, held).mult, w)
     }
+  }
+
+  /** Too early to say whether this is a tap, a swipe or a trap. */
+  private unsure(m: Scene): boolean {
+    const { tools, gate, flare } = m.plan
+    return m.aim!.held < TAP && ((tools.flare && !flare) || (tools.gate && !gate))
   }
 
   /** Shows the spot under the finger, enlarged, just above it. */
@@ -384,23 +440,18 @@ export class Renderer {
   private dark(c: CanvasRenderingContext2D, m: Scene, calm: boolean) {
     drawMap(c, m.plan.map, DARK, 0, m.phase === 'card' && !calm ? easeInOut(clamp01(m.t / 0.6)) : 1)
     if (m.phase !== 'dark') return
-    const target = m.plan.coach?.target
-    if (target && !m.traps.length) {
-      const beat = (Math.sin(m.age * 5) + 1) / 2
-      circle(c, target, target.r)
-      c.setLineDash([12, 9])
-      c.lineDashOffset = -m.age * 26
-      c.lineWidth = 4
-      c.strokeStyle = `rgb(255 214 102 / ${0.65 + beat * 0.35})`
-      c.stroke()
-      c.setLineDash([])
-    }
+    this.flare(c, m)
+    const { coach } = m.plan
+    const todo = coach?.wait && !(coach.wait === 'trap' ? m.traps.length : m.plan[coach.wait]) ? coach.wait : null
+    if (coach) this.guide(c, m, todo)
     if (this.crowd) {
       drawTrails(c, m.plan, m.squad.color, m.clock)
       this.runners(c, m)
     } else this.clues(c, m)
+    drawShut(c, m.plan, m.clock, DARK)
     this.traps(c, m, DARK)
-    if (m.aim) {
+    if (m.slash) this.slash(c, m.plan.map, m.slash)
+    if (m.aim && !m.aim.empty) {
       const t = trapAfterHold(m.aim.at, m.aim.held)
       circle(c, t, TRAP.max)
       c.lineWidth = 1.5
@@ -408,10 +459,90 @@ export class Renderer {
       c.stroke()
       // The magnifier says it instead.
       const label = this.finger ? null : labelSpots([...m.traps, t], sizeOf(m.plan.map).h)[m.traps.length]
-      drawTrap(c, t, DARK, 1, label)
+      if (!this.unsure(m)) drawTrap(c, t, DARK, 1, label)
     }
     this.cursor(c, m, '#8fdcff')
-    if (!(m.plan.coach?.wait && !m.traps.length)) this.timer(c, m)
+    if (!todo) this.timer(c, m)
+  }
+
+  /** A round window into the light, for a moment. */
+  private flare(c: CanvasRenderingContext2D, m: Scene) {
+    const { flare, map } = m.plan
+    const age = flare ? m.clock - flare.t : -1
+    if (!flare || age < 0 || age > FLARE.seconds) return
+    const r = FLARE.r * easeOut(age / 0.14)
+    c.save()
+    c.globalAlpha = clamp01((FLARE.seconds - age) / 0.3)
+    circle(c, flare, r)
+    c.fillStyle = '#d6f1fc'
+    c.fill()
+    c.save()
+    c.clip()
+    drawMap(c, map, LIT, m.age)
+    if (!this.crowd) this.runners(c, m)
+    c.restore()
+    circle(c, flare, r)
+    c.lineWidth = 5
+    c.strokeStyle = '#ffd666'
+    c.stroke()
+    c.restore()
+  }
+
+  /** What the practice wants next: a swipe, a tap or a trap. */
+  private guide(c: CanvasRenderingContext2D, m: Scene, todo: string | null) {
+    const { gate, light, target } = m.plan.coach!
+    const beat = (Math.sin(m.age * 5) + 1) / 2
+    const gold = `rgb(255 214 102 / ${0.65 + beat * 0.35})`
+    const ring = (at: Pt, r: number) => {
+      circle(c, at, r)
+      c.setLineDash([12, 9])
+      c.lineDashOffset = -m.age * 26
+      c.lineWidth = 4
+      c.strokeStyle = gold
+      c.stroke()
+      c.setLineDash([])
+    }
+    if (todo === 'gate' && gate) {
+      const u = along(m.plan.map, gate)
+      const at = (d: number): Pt => ({ x: gate.x - u.y * d, y: gate.y + u.x * d })
+      c.lineCap = 'round'
+      c.lineWidth = 5
+      c.strokeStyle = gold
+      c.setLineDash([2, 13])
+      c.beginPath()
+      c.moveTo(at(-78).x, at(-78).y)
+      c.lineTo(at(78).x, at(78).y)
+      c.stroke()
+      c.setLineDash([])
+      // A dot shows the swipe, over and over.
+      const f = clamp01(((m.age * 0.8) % 1) / 0.6)
+      circle(c, at(-78 + easeInOut(f) * 156), 13)
+      c.fillStyle = '#ffd666'
+      c.globalAlpha = f < 1 ? 1 : 0
+      c.fill()
+      c.globalAlpha = 1
+    } else if (todo === 'flare' && light) {
+      ring(light, 62)
+      circle(c, light, 9 + beat * 6)
+      c.fillStyle = gold
+      c.fill()
+    } else if (target && !m.traps.length && (todo === 'trap' || !todo)) ring(target, target.r)
+  }
+
+  /** The swipe so far, and the bridge it would shut. */
+  private slash(c: CanvasRenderingContext2D, map: GameMap, { from, to }: { from: Pt; to: Pt }) {
+    const hit = swiped(map, from, to)
+    c.lineCap = 'round'
+    c.lineWidth = 7
+    c.strokeStyle = 'rgb(228 245 252 / 0.55)'
+    c.beginPath()
+    c.moveTo(from.x, from.y)
+    c.lineTo(to.x, to.y)
+    c.stroke()
+    if (!hit) return
+    c.globalAlpha = 0.75
+    drawGate(c, map, hit.shut, DARK, 1, 0, !hit.ok)
+    c.globalAlpha = 1
   }
 
   /** Shown during the glimpse too, so keyboard players can get in place like everybody else. */
@@ -434,7 +565,17 @@ export class Renderer {
   private light(c: CanvasRenderingContext2D, m: Scene, calm: boolean) {
     drawMap(c, m.plan.map, LIT, calm ? 0 : m.age)
     const shown = m.phase === 'replay' || m.phase === 'snap'
-    if (shown) drawTrails(c, m.plan, m.squad.color, m.clock)
+    if (shown) {
+      drawTrails(c, m.plan, m.squad.color, m.clock)
+      drawShut(c, m.plan, m.clock, LIT)
+      const { flare } = m.plan
+      if (flare && m.phase === 'replay' && m.clock >= flare.t && m.clock < flare.t + 1.2) {
+        circle(c, flare, FLARE.r)
+        c.lineWidth = 5
+        c.strokeStyle = '#ffd666'
+        c.stroke()
+      }
+    }
     if (m.phase === 'glimpse') this.cursor(c, m, '#006a94')
     if (m.phase === 'snap') {
       for (const g of m.ghostTraps) {
@@ -529,6 +670,9 @@ export class Renderer {
     for (const ping of m.plan.pings) {
       const age = m.clock - ping.t
       if (age < 0 || age > 1.5) continue
+      // In the light of a flare you see them, not their eyes.
+      const { flare } = m.plan
+      if (flare && m.clock - flare.t < FLARE.seconds && Math.hypot(ping.x - flare.x, ping.y - flare.y) < FLARE.r) continue
       const f = age / 1.1
       if (f < 1) {
         circle(c, ping, 16 + easeOut(f) * 40)

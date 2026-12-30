@@ -135,7 +135,21 @@ export function Ready({ match, duel, round, tryout, onSwitch }: Props) {
               <circle cx="30" cy="22" r="18" />
               <circle cx="30" cy="22" r="8" className="small" />
             </svg>
-            <span>Press the mouse to set a trap. Hold to shrink it: small traps pay up to five times more.</span>
+            <span>Hold the mouse to set a trap. It shrinks as you hold, and small traps pay up to five times more.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 60 44" aria-hidden="true">
+              <path d="M6 22h48" className="rail" />
+              <path d="M30 6v32" />
+            </svg>
+            <span>Swipe across a bridge to shut it. Once a round.</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 60 44" aria-hidden="true">
+              <circle cx="30" cy="22" r="7" className="late" />
+              <path d="M30 4v5M30 35v5M12 22h5M43 22h5M17 9l4 4M39 31l4 4M17 35l4-4M39 13l4-4" className="late" />
+            </svg>
+            <span>Tap to light up a spot. Once a round.</span>
           </li>
           <li>
             <svg viewBox="0 0 60 44" aria-hidden="true">

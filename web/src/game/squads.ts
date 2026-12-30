@@ -249,7 +249,7 @@ export const ROOKIES: Squad = {
   tell: '',
   twistTell: '',
   plan: ({ round }) => {
-    const lanes: [Lane, Lane][] = [[1, 1], [1, 1], [0, 2], [2, 0]]
+    const lanes: [Lane, Lane][] = [[1, 1], [1, 1], [2, 0], [0, 2], [2, 0]]
     const [from, to] = lanes[round]
     return five(() => ({ lane: from, waypoints: swing(from, to) }))
   },

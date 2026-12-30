@@ -1,6 +1,7 @@
 import type { Hud, Match } from '../game/match.ts'
 import { RUNNERS } from '../game/sim.ts'
 import { Buddy } from './Buddy.tsx'
+import { Kit } from './Kit.tsx'
 import { Notes } from './Notes.tsx'
 import { Tally } from './Tally.tsx'
 import { keyboard } from './keys.ts'
@@ -18,6 +19,14 @@ type Props = {
   onLeave: () => void
 }
 
+/** For keyboard players, one practice round at a time. */
+const KEYS = [
+  'Arrow keys to aim, hold Space to trap',
+  'Arrow keys to aim, G to shut a gate',
+  'Arrow keys to aim, tap Space to light',
+  'Space: hold to trap, tap to light. G: gate',
+]
+
 function headline(hud: Hud): [string, string] {
   const coach = hud.coach
   switch (hud.phase) {
@@ -25,12 +34,20 @@ function headline(hud: Hud): [string, string] {
       if (coach) return ['', '']
       if (hud.round === hud.rounds - 1) return ['Last round', 'They know you’re reading them. Will they change?']
       if (hud.round === hud.rounds / 2) return ['Switch sides', 'Same squad, other direction.']
-      return [`Round ${hud.round + 1}`, hud.round === 0 ? 'Eyes on the map.' : 'Check your notes. What do they always do?']
+      if (hud.round === 0) return ['Round 1', 'Eyes on the map.']
+      if (hud.round === 1) return ['You get a gate', 'Swipe across a bridge to shut it.']
+      if (hud.round === 2) return ['You get a flare', 'Tap to light up a spot.']
+      return [`Round ${hud.round + 1}`, 'Check your notes. What do they always do?']
     case 'glimpse':
       return coach?.look ?? ['Look', '']
     case 'dark':
-      if (hud.nudge && hud.trapsLeft > 0) return ['Hold longer', 'Keep pressing until your trap fits the ring.']
+      if (hud.nudge && !hud.followed) {
+        if (coach?.wait === 'gate') return ['Swipe right across it', 'Quickly, along the dotted line.']
+        if (coach?.wait === 'flare') return ['Just a tap', 'Touch the ring and let go at once.']
+        return ['Hold longer', 'Keep pressing until your trap fits the ring.']
+      }
       if (hud.trapsLeft === 0) return ['Set', 'Now wait for the lights.']
+      if (hud.followed && coach?.then) return coach.then
       return coach?.dark ?? ['Where will they be?', '']
     case 'replay':
       return ['Lights on', 'Watch what they did in the dark.']
@@ -101,19 +118,11 @@ export function Play({ make, hint, leave, drive, onDone, onLeave }: Props) {
         <Notes plans={match.plans.slice(0, hud.round)} traps={match.recording.traps} color={squad.color} />
       )}
       <footer className="tray">
-        <div className="ammo" aria-label={`${hud.trapsLeft} traps left`}>
-          {Array.from({ length: hud.trapsMax }, (_, i) => (
-            <i key={i} className={i < hud.trapsLeft ? 'full' : undefined} />
-          ))}
-          <span>
-            {hud.ghostRings
-              ? `Dashed rings: ${hud.ghostName ? `${hud.ghostName}’s` : 'the ghost’s'} traps`
-              : hud.trapsMax === 1
-                ? 'Trap'
-                : 'Traps'}
-          </span>
-        </div>
-        {lesson && <span className="keys">Keyboard: arrow keys to aim, Space to trap</span>}
+        <Kit
+          hud={hud}
+          note={hud.ghostRings ? `Dashed rings: ${hud.ghostName ? `${hud.ghostName}’s` : 'the ghost’s'} traps` : undefined}
+        />
+        {lesson && <span className="keys">{KEYS[Math.min(hud.round, KEYS.length - 1)]}</span>}
         {!drive && (
           <button className="quiet" onClick={onLeave}>
             {leave}

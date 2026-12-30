@@ -26,31 +26,58 @@ function finish(m: Match, aim: (m: Match) => { x: number; y: number; hold: numbe
   assert.equal(m.phase, 'done')
 }
 
-test('following the lesson rings wins the first round and pays in the second', () => {
+test('doing what the lesson asks wins each round that has a ring', () => {
   const m = new Match(ROOKIES, 1, { lesson: { rounds: LESSONS, plan: planLesson } })
   finish(m, (x) => {
-    const t = x.plan.coach!.target
-    return t ? [{ ...t, hold: x.plan.index === 0 ? 0 : 0.8 }] : []
+    const { target, gate, light } = x.plan.coach!
+    if (gate) x.shut({ shut: gate, ok: true })
+    if (light) x.light(light)
+    return target ? [{ ...target, hold: 0.45 }] : []
   })
   assert.equal(m.hud.log.length, LESSONS)
-  assert.ok(m.hud.log[0].won)
-  assert.ok(m.hud.log[1].score >= 1200)
+  assert.ok(m.hud.log[0].won, 'the trap round')
+  assert.ok(m.hud.log[1].won, 'the gate round')
+  assert.ok(m.plans[1].gate!.knocks.length >= 3)
+  assert.ok(m.plans[2].flare)
   assert.equal(m.hud.ghostScore, 0)
 })
 
-test('the lesson waits for a trap and refuses one that is too big', () => {
+test('the lesson waits for each move and refuses the wrong one', () => {
   const m = new Match(ROOKIES, 1, { lesson: { rounds: LESSONS, plan: planLesson } })
   for (let i = 0; i < 60 * 30; i++) m.step(1 / 60)
   assert.equal(m.phase, 'dark')
   assert.equal(m.plan.index, 0)
-  m.press(m.plan.coach!.target!)
-  m.release()
-  for (let i = 0; i < 60 * 15; i++) m.step(1 / 60)
-  assert.equal(m.plan.index, 1)
-  m.press(m.plan.coach!.target!)
-  m.release()
+  const wait = (seconds: number) => {
+    for (let i = 0; i < 60 * seconds; i++) m.step(1 / 60)
+  }
+  const hold = (at: { x: number; y: number }, seconds: number) => {
+    m.press(at)
+    wait(seconds)
+    m.release()
+  }
+  hold(m.plan.coach!.target!, 0)
   assert.ok(m.hud.nudge)
   assert.equal(m.traps.length, 0)
+  hold(m.plan.coach!.target!, 0.5)
+  wait(20)
+  assert.equal(m.plan.index, 1)
+  assert.equal(m.phase, 'dark')
+  hold(m.plan.coach!.target!, 0.5)
+  assert.deepEqual([m.hud.nudge, m.traps.length], [true, 0])
+  const { x, y } = m.plan.coach!.gate!
+  m.press({ x, y: y - 60 })
+  m.point({ x, y: y + 60 })
+  m.release()
+  assert.deepEqual([m.hud.nudge, m.hud.followed], [false, true])
+  wait(20)
+  assert.equal(m.plan.index, 2)
+  assert.equal(m.phase, 'dark')
+  hold(m.plan.coach!.light!, 0.5)
+  assert.deepEqual([m.hud.nudge, m.traps.length], [true, 0])
+  hold(m.plan.coach!.light!, 0.05)
+  assert.ok(m.hud.followed && m.plan.flare)
+  wait(20)
+  assert.equal(m.plan.index, 4)
 })
 
 test('a recorded run plays back as a ghost with the score it earned', () => {

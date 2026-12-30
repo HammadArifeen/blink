@@ -127,7 +127,15 @@ a { color: inherit; }
 .meet .hint { color: #ffd666; font-size: min(1.15rem, 5.8cqh); margin-top: min(1rem, 3cqh); }
 @keyframes drop { from { transform: translateY(-50px) scale(0.9, 1.1); opacity: 0; } }
 .tray { display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
-.ammo { display: flex; align-items: center; gap: 8px; }
+.ammo, .ammo div { display: flex; align-items: center; gap: 8px; }
+.ammo { column-gap: clamp(12px, 1.6vw, 24px); }
+.ammo svg { width: 30px; fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; }
+.ammo .post { stroke-width: 5; }
+.ammo .spark { fill: rgb(255 214 102 / 0.35); stroke: #ffd666; }
+.ammo .rays { stroke: #ffd666; stroke-width: 2.5; }
+.play[data-lit='true'] .ammo :is(.spark, .rays) { stroke: #8a6100; }
+.tool { transition: opacity 0.2s; animation: stamp 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.tool.used { opacity: 0.3; }
 .ammo i { width: 22px; height: 22px; border-radius: 50%; border: 4px solid var(--blue); opacity: 0.3; transition: transform 0.15s, opacity 0.15s; transform: scale(0.7); }
 .ammo .full { background: rgb(0 174 239 / 0.3); opacity: 1; transform: none; }
 .ammo span { margin-left: 4px; font-size: 0.9rem; }
@@ -146,6 +154,7 @@ a { color: inherit; }
 .note-seen { stroke-width: 12; opacity: 0.45; }
 .note-dark { stroke-width: 18; opacity: 0.85; }
 .note-end { stroke: #fff; stroke-width: 7; }
+.notes .note-gate { stroke: var(--blue); stroke-width: 26; }
 .note-trap { fill: none; stroke: var(--blue); stroke-width: 15; }
 @media (min-width: 560px) and (min-aspect-ratio: 3 / 2) {
   /* Five notes share the height between the bar and the tray. */
@@ -181,10 +190,14 @@ a { color: inherit; }
   .play:not(.versus, .crowd) .notes li { width: 19%; }
   .play:not(.versus, .crowd) .notes li > span { display: none; }
   .play:not(.versus, .crowd) .ammo { gap: 5px; }
+  .play:not(.versus, .crowd) .ammo svg { width: 22px; }
   .play:not(.versus, .crowd) .ammo i { width: 16px; height: 16px; border-width: 3px; }
   .play:not(.versus, .crowd) .ammo span { display: none; }
   .play:not(.versus, .crowd) .tray .quiet { padding-inline: 0; margin-inline: 0; font-size: 0.9rem; }
-  .mute.in-play { left: calc(clamp(16px, 4vw, 64px) + 58px); margin-left: 0; width: 40px; }
+  .play:not(.versus, .crowd) .tray { flex-wrap: wrap; row-gap: 0; }
+  .play:not(.versus, .crowd) .ammo { flex: 1 0 100%; }
+  .play:not(.versus, .crowd) .tray .quiet { margin-left: auto; }
+  .mute.in-play { left: calc(clamp(16px, 4vw, 64px) - 10px); margin-left: 0; width: 40px; bottom: 10px; }
 }
 
 /* Self-playing demo: the whole screen is one button. */
@@ -307,7 +320,7 @@ legend { font-weight: 750; padding: 0; margin-bottom: 0.5rem; }
 .handover h1 { font-size: clamp(2.2rem, 7vw, 6rem); }
 .handover .go { white-space: normal; }
 .handover p { font-size: 1.3rem; max-width: 34ch; text-wrap: balance; margin-bottom: 0.6rem; }
-.keys { font-size: 0.9rem; margin: 0 auto 0 1.6rem; }
+.keys { font-size: 0.9rem; margin: 0 1.6rem 0 auto; text-align: right; }
 @media (pointer: coarse), (max-width: 1000px) { .keys { display: none; } }
 
 /* Second monitor. People read it from further away, so everything is larger. */
@@ -405,6 +418,8 @@ legend { font-weight: 750; padding: 0; margin-bottom: 0.5rem; }
   .totals > li > span { font-size: 1rem; }
   .totals strong { font-size: 1.45rem; }
 }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 350px) { .play:not(.versus, .crowd) .notes h3 { display: none; } }
+@media (max-width: 520px) { .ammo, .ammo div { gap: 5px; } .ammo { column-gap: 9px; } .ammo i { width: 17px; height: 17px; border-width: 3px; } .ammo svg { width: 23px; } .play:not(.versus) .tray .quiet { font-size: 0.9rem; padding-inline: 0; } .mute.in-play { left: 57%; margin-left: -20px; width: 40px; } }
 @media (max-width: 520px) { .versus .side .buddy, .versus-bar .side .buddy { display: none; } .side { flex-wrap: wrap; gap: 0 0.4rem; } .side div, .side strong { flex: 0 0 100%; } .side.right strong { text-align: right; } .call { min-height: 6.2rem; } .crowd .who .buddy { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01s !important; }

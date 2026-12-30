@@ -4,16 +4,18 @@ import { WORLD } from './maps.ts'
 import type { Phase, Scene } from './scene.ts'
 import { REPLAY, clockAt, isLit } from './scene.ts'
 import type { Coach, LaneCount, RoundPlan, RoundResult, Trap } from './sim.ts'
-import { HALF, ROUNDS, TRAP, TRAPS, countLanes, planRound, scoreRound, trapAfterHold } from './sim.ts'
+import { FLARE, HALF, ROUNDS, SWIPE, TAP, TRAP, TRAPS, countLanes, planRound, scoreRound, trapAfterHold } from './sim.ts'
 import { sound } from './sound.ts'
 import type { Squad } from './squads.ts'
 import type { Herd, Move } from './steer.ts'
 import { hearSteps, planDuel } from './steer.ts'
+import { bridgeAt, swiped, withFlare, withGate } from './tools.ts'
 
 export type RoundLog = { won: boolean; caught: number; score: number; sweep: boolean; ghost: number }
 
 /** A finished run, saved so somebody else can play against it. */
-export type Recording = { seed: number; traps: Trap[][]; scores: number[] }
+/** `moved` marks rounds where a gate or a flare changed where the squad went. Runs saved before those existed lack it. */
+export type Recording = { seed: number; traps: Trap[][]; scores: number[]; moved?: boolean[] }
 export type Ghost = { name: string; run: Recording }
 
 export type MatchOptions = {
@@ -49,6 +51,9 @@ export type Hud = {
   rounds: number
   trapsLeft: number
   trapsMax: number
+  /** Whether each tool is still there to use. Null in rounds without it. */
+  gate: boolean | null
+  flare: boolean | null
   score: number
   ghostScore: number
   log: RoundLog[]
@@ -58,8 +63,10 @@ export type Hud = {
   /** The rival's traps are on show. */
   ghostRings: boolean
   coach: Coach | null
-  /** The last trap was refused because it was too big. */
+  /** The last move was not the one being taught. */
   nudge: boolean
+  /** The player has done what the practice was waiting for. */
+  followed: boolean
   duel: DuelHud | null
 }
 
@@ -70,6 +77,9 @@ const SNAP = 2.4
 const LESSON_SNAP = 3.1
 /** Long enough for steered runners to stroll off after they get away. */
 const AFTER = 2
+
+/** With this little time left a tap can only mean a trap. */
+const TOO_LATE = 0.7
 
 /** Runs one match. It knows nothing about the screen; the renderer reads it. */
 export class Match implements Scene {
@@ -90,7 +100,8 @@ export class Match implements Scene {
   readonly recording: Recording
   ghostTraps: Trap[] = []
   result: RoundResult | null = null
-  aim: { at: Pt; held: number } | null = null
+  aim: Scene['aim'] = null
+  slash: Scene['slash'] = null
   cursor: Pt | null = null
   hud: Hud
 
@@ -100,6 +111,9 @@ export class Match implements Scene {
   private log: RoundLog[] = []
   private popped = 0
   private nextPing = 0
+  private nextKnock = 0
+  /** Where the finger went down. */
+  private from: Pt = { x: 0, y: 0 }
   private nextBeat = 0
   private lastCalls = 0
   private nudge = false
@@ -114,7 +128,7 @@ export class Match implements Scene {
     this.home = squad
     this.seed = seed
     this.options = options
-    this.recording = { seed, traps: [], scores: [] }
+    this.recording = { seed, traps: [], scores: [], moved: [] }
     this.phase = options.rival ? 'ready' : options.lesson ? 'card' : 'intro'
     this.plan = this.nextPlan(0)
     this.hud = this.snapshot()
@@ -169,17 +183,84 @@ export class Match implements Scene {
       this.enter('card')
       return
     }
-    if (this.phase !== 'dark' || this.aim) return
-    if (this.traps.length >= this.trapsMax) {
+    if (this.phase !== 'dark' || this.aim || this.slash) return
+    const empty = this.traps.length >= this.trapsMax
+    if (empty && !this.has('gate') && !this.has('flare')) {
       sound.denied()
       return
     }
-    this.aim = { at: this.clamp(p), held: 0 }
-    sound.chargeStart(this.pan(this.aim.at))
+    this.from = this.clamp(p)
+    this.aim = { at: this.from, held: 0, empty }
+    if (!empty) sound.chargeStart(this.pan(this.from))
   }
 
   drag(p: Pt) {
-    if (this.aim) this.aim.at = this.clamp(p)
+    const to = this.clamp(p)
+    if (this.slash) this.slash = { from: this.slash.from, to }
+    if (!this.aim) return
+    this.aim.at = to
+    if (this.aim.held > SWIPE.soon || !this.has('gate')) return
+    if (Math.hypot(to.x - this.from.x, to.y - this.from.y) < SWIPE.far) return
+    this.aim = null
+    this.slash = { from: this.from, to }
+    sound.chargeStop()
+    sound.swipe(this.pan(to))
+  }
+
+  /** Whether a tool is in this round and still unused. */
+  has(tool: 'gate' | 'flare') {
+    return this.plan.tools[tool] && !this.plan[tool]
+  }
+
+  /** What the practice is holding the clock for. */
+  get waiting(): 'trap' | 'gate' | 'flare' | null {
+    const wait = this.plan.coach?.wait
+    if (!wait) return null
+    return (wait === 'trap' ? this.traps.length > 0 : this.plan[wait]) ? null : wait
+  }
+
+  private refuse() {
+    sound.denied()
+    this.nudge = this.plan.coach !== null && this.plan.coach !== undefined
+    this.emit()
+  }
+
+  private change(plan: RoundPlan) {
+    this.plan = plan
+    this.plans[this.plans.length - 1] = plan
+    this.nudge = false
+    this.emit()
+  }
+
+  /** Shuts a bridge, if there is one there and everybody still has a way on. */
+  shut(found: ReturnType<typeof swiped>) {
+    const only = this.plan.coach?.gate
+    const { waiting } = this
+    if (!this.has('gate') || this.phase !== 'dark') return
+    const wrong = found && only && (found.shut.a !== only.a || found.shut.b !== only.b)
+    if (!found?.ok || wrong || (waiting && waiting !== 'gate')) return this.refuse()
+    const gate = only ?? found.shut
+    // A steered squad learns of the gate from its orders, like everything else it does.
+    if (this.plan.herd) {
+      this.plan.herd.order({ t: this.clock, gate })
+      this.change({ ...this.plan, gate: { ...gate, t: this.clock, knocks: this.plan.herd.knocks } })
+    } else this.change(withGate(this.plan, gate, this.clock))
+    sound.gate(this.pan(gate))
+  }
+
+  /** Keyboard play: shuts the bridge under the cursor. */
+  shutHere() {
+    this.steer(0, 0)
+    if (this.phase === 'dark' && !this.aim) this.shut(bridgeAt(this.plan.map, this.cursor!))
+  }
+
+  light(at: Pt) {
+    const only = this.plan.coach?.light
+    const { waiting } = this
+    if ((waiting && waiting !== 'flare') || (only && Math.hypot(at.x - only.x, at.y - only.y) > FLARE.r)) return this.refuse()
+    const before = this.plan.runners
+    this.change(withFlare(this.plan, only ?? at, this.clock))
+    sound.flare(this.pan(at), !this.plan.herd && this.plan.runners.some((r, i) => r !== before[i]))
   }
 
   /** Pointer play: the keyboard cursor gives way. */
@@ -202,16 +283,22 @@ export class Match implements Scene {
   }
 
   release() {
-    if (!this.aim) return
-    const trap = trapAfterHold(this.aim.at, this.aim.held)
-    this.aim = null
-    sound.chargeStop()
-    this.nudge = trap.mult < (this.plan.coach?.needMult ?? 0)
-    if (this.nudge) {
-      sound.denied()
-      this.emit()
+    if (this.slash) {
+      const { from, to } = this.slash
+      this.slash = null
+      this.shut(swiped(this.plan.map, from, to))
       return
     }
+    if (!this.aim) return
+    const { at, held, empty } = this.aim
+    this.aim = null
+    sound.chargeStop()
+    if (held < TAP && this.has('flare') && this.plan.dark - this.t > TOO_LATE) return this.light(at)
+    if (empty) return sound.denied()
+    const trap = trapAfterHold(at, held)
+    const { waiting } = this
+    if (trap.mult < (this.plan.coach?.needMult ?? 0) || (waiting && waiting !== 'trap')) return this.refuse()
+    this.nudge = false
     this.traps.push(trap)
     this.landed.push(this.age)
     sound.set(trap.mult, this.pan(trap))
@@ -254,6 +341,7 @@ export class Match implements Scene {
   cancel() {
     sound.chargeStop()
     this.aim = null
+    this.slash = null
   }
 
   step(dt: number) {
@@ -292,10 +380,10 @@ export class Match implements Scene {
       this.aim.held = Math.min(TRAP.holdSeconds, this.aim.held + dt)
       const after = trapAfterHold(this.aim.at, this.aim.held).mult
       sound.charge(this.aim.held / TRAP.holdSeconds)
-      if (after > before) sound.tighten(after)
+      if (after > before && !this.aim.empty) sound.tighten(after)
     }
-    if (p.coach?.wait && this.traps.length === 0) {
-      this.t -= dt
+    if (this.waiting && this.t >= (p.coach!.waitAt ?? 0)) {
+      this.t = p.coach!.waitAt ?? 0
       return
     }
     sound.darkLevel(this.t / p.dark)
@@ -304,6 +392,11 @@ export class Match implements Scene {
     if (ping && this.clock >= ping.t) {
       this.nextPing++
       sound.step(this.pan(ping))
+    }
+    const knock = p.gate?.knocks[this.nextKnock]
+    if (knock !== undefined && this.clock >= knock) {
+      this.nextKnock++
+      sound.knock(this.pan(p.gate!))
     }
     if (this.t >= this.nextBeat) {
       const urgency = this.t / p.dark
@@ -328,12 +421,14 @@ export class Match implements Scene {
   }
 
   private lockIn() {
+    this.slash = null
+    if (this.aim?.empty) this.cancel()
     this.release()
     sound.darkStop()
     this.plan.herd?.until(this.plan.lock + AFTER)
     const { ghost, lesson } = this.options
-    if (ghost) this.ghostTraps = this.squad.reacts ? [] : (ghost.run.traps[this.plan.index] ?? [])
-    else if (!lesson && !this.options.rival) this.ghostTraps = botTraps('reader', this.squad, this.seed, this.plan, this.lastTraps, 0.45, 80)
+    if (ghost) this.ghostTraps = this.squad.reacts || ghost.run.moved?.[this.plan.index] ? [] : (ghost.run.traps[this.plan.index] ?? [])
+    else if (!lesson && !this.options.rival) this.ghostTraps = botTraps('reader', this.squad, this.seed, this.plan.free ?? this.plan, this.lastTraps, 0.45, 80)
     this.result = scoreRound(this.plan, this.traps)
     this.enter('replay')
     sound.lightsOn()
@@ -359,6 +454,8 @@ export class Match implements Scene {
     this.result = null
     this.popped = 0
     this.nextPing = 0
+    this.nextKnock = 0
+    this.nudge = false
     this.nextBeat = 0
     this.lastCalls = 0
     this.committed = false
@@ -374,13 +471,16 @@ export class Match implements Scene {
       // A recorded ghost keeps the score it earned, even if the squad reacts to you.
       const ghost = this.options.ghost
         ? (this.options.ghost.run.scores[this.plan.index] ?? 0)
-        : scoreRound(this.plan, this.ghostTraps).score
+        : scoreRound(this.plan.free ?? this.plan, this.ghostTraps).score
       this.score += r.score
       this.totals[hunterIn(this.plan.index)] += r.score
       this.ghostScore += ghost
       this.log = [...this.log, { won: r.won, caught: r.caught, score: r.score, sweep: r.sweep, ghost }]
       this.recording.traps.push(this.traps)
       this.recording.scores.push(r.score)
+      this.recording.moved!.push(!!this.plan.free)
+      // Their traps mean nothing where the squad was sent another way.
+      if (this.plan.free) this.ghostTraps = []
       if (r.sweep) sound.sweep()
       else if (r.won) sound.roundWon()
       else {
@@ -403,6 +503,8 @@ export class Match implements Scene {
       rounds: this.rounds,
       trapsLeft: this.trapsMax - this.traps.length,
       trapsMax: this.trapsMax,
+      gate: this.plan.tools.gate ? this.has('gate') : null,
+      flare: this.plan.tools.flare ? this.has('flare') : null,
       score: this.score,
       ghostScore: this.ghostScore,
       log: this.log,
@@ -412,6 +514,7 @@ export class Match implements Scene {
       ghostRings: this.phase === 'snap' && this.ghostTraps.length > 0,
       coach: this.plan.coach ?? null,
       nudge: this.nudge,
+      followed: !!this.plan.coach?.wait && !this.waiting,
       duel: this.duelHud(),
     }
   }

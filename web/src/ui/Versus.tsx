@@ -7,6 +7,7 @@ import type { Squad } from '../game/squads.ts'
 import { SQUADS } from '../game/squads.ts'
 import { Tryout } from '../game/steer.ts'
 import { Buddy } from './Buddy.tsx'
+import { Kit } from './Kit.tsx'
 import { Notes } from './Notes.tsx'
 import { Ready } from './Ready.tsx'
 import { Tally } from './Tally.tsx'
@@ -158,12 +159,7 @@ export function Versus({ squads, seed, onDone, onLeave }: Props) {
         />
       )}
       <footer className="tray">
-        <div className={`ammo${waiting ? ' blank' : ''}`} aria-label={`${hud.trapsLeft} traps left`}>
-          {Array.from({ length: hud.trapsMax }, (_, i) => (
-            <i key={i} className={i < hud.trapsLeft ? 'full' : undefined} />
-          ))}
-          <span>Traps</span>
-        </div>
+        <Kit hud={hud} blank={waiting} />
         {!waiting && <span className="keys">Arrow keys or WASD to steer, Space to stop</span>}
         <button className="quiet" onClick={onLeave}>
           Quit duel

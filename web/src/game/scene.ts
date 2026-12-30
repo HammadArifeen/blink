@@ -23,7 +23,10 @@ export type Scene = {
   readonly landed: number[]
   readonly ghostTraps: Trap[]
   readonly result: RoundResult | null
-  readonly aim: { at: Pt; held: number } | null
+  /** `empty` when every trap is used, so only a tap or a swipe can come of it. */
+  readonly aim: { at: Pt; held: number; empty?: boolean } | null
+  /** A swipe that is still going. */
+  readonly slash?: { from: Pt; to: Pt } | null
   /** Where the next trap would go, for people playing with the keyboard. */
   readonly cursor?: Pt | null
 }

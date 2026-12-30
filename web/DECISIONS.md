@@ -28,6 +28,10 @@ The hackathon rules ask for the entrant's own ideas, so this file records them a
 - **Claude:** built it. Chose the steering keys, the moment the runner's keys lock, letting other keys bluff, the page where players try the keys before they start, and telling each player their own habit at the end. For the entrant to review with a second person.
 - **Entrant:** asked whether it plays well on a phone, and approved improving it.
 - **Claude:** turned the map upright on phones, added a magnifier above the finger, put the words beside the map when the phone is on its side, and hid the two-player mode there because steering needs a keyboard. For the entrant to review on a real phone.
+- **Entrant:** after playing, said the game was getting boring and needed more ways to interact than placing traps. Asked for a plan for player against player.
+- **Claude:** proposed two new moves, a gate (swipe) and a flare (tap), and a two-player mode on phones for later.
+- **Entrant:** approved building the new moves first.
+- **Claude:** built them. Chose one of each per round, the gate from round two and the flare from round three, squads knocking and turning back, the light making them bolt, a practice of five rounds, and slightly longer darkness. For the entrant to review.
 
 ## Still the entrant's to decide
 

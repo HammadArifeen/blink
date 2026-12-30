@@ -27,7 +27,10 @@ Your eyes won't save you, because every squad has a habit. Redline sprints the m
 
 **For the player**
 
-- Six rounds in about 70 seconds. Press to place a trap; hold to make it smaller and worth up to five times more.
+- Six rounds in about 70 seconds, with one gesture for each move and no buttons to learn:
+  - **Hold** to set a trap. It shrinks as you hold, and small traps pay up to five times more.
+  - **Swipe** across a bridge to shut it. The squad runs into the gate, knocks, and has to go another way.
+  - **Tap** to light a flare. You see whoever is there for a moment, but the light makes them bolt.
 - A short hands-on practice the first time, which you can skip.
 - Notes from earlier rounds stay on screen, so you can look for the pattern.
 - The results show when you cracked the habit, and how many you would have caught by trusting the glimpse.
@@ -67,7 +70,7 @@ Nine squads, five maps and 15 player-made habits. All characters, maps and sound
 
 **Making it work for a line of people.** The crowd's screen gives spectators a secret to keep. Player-made squads give people a reason to come back and see who they fooled.
 
-**Making it reliable.** All movement depends only on a seed and the time, so replays, saved runs and the second screen always match. In the two-player mode it also depends on the runner's key presses, and the second screen receives those. There is no server. 33 automated tests cover the rules, the fairness of every habit, the two-player mode, the demo and the second screen.
+**Making it reliable.** All movement depends only on a seed and the time, so replays, saved runs and the second screen always match. In the two-player mode it also depends on the runner's key presses, and the second screen receives those. There is no server. 44 automated tests cover the rules, the fairness of every habit, the two-player mode, the demo and the second screen.
 
 ## JetBrains tools
 
@@ -78,7 +81,7 @@ The code was written with an AI agent, Claude Code, under the entrant's directio
 ## How to test it
 
 1. Open the demo in a desktop browser with the sound on.
-2. Press **Play Redline**. The practice takes under a minute, or choose **Skip practice**.
+2. Press **Play Redline**. The practice takes about a minute, or choose **Skip practice**.
 3. For the crowd's screen, choose **Open the scoreboard screen** on the menu. Keep that window visible in the same browser while you play.
 4. After a match, choose **Make your own squad**.
 5. With somebody next to you, choose **Two players** on the menu. It takes about two and a half minutes.

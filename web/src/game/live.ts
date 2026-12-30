@@ -3,12 +3,14 @@ import { squadFrom } from './custom.ts'
 import type { Match, Player } from './match.ts'
 import type { Phase, Scene } from './scene.ts'
 import { clockAt, isLit } from './scene.ts'
-import type { LaneCount, RoundPlan, RoundResult, Trap } from './sim.ts'
+import type { Flare, LaneCount, RoundPlan, RoundResult, Trap } from './sim.ts'
 import { countLanes, planRound, scoreRound } from './sim.ts'
 import type { Squad } from './squads.ts'
 import type { Order } from './steer.ts'
 import { planDuel } from './steer.ts'
 import { squadById } from './squads.ts'
+import type { Shut } from './tools.ts'
+import { withFlare, withGate } from './tools.ts'
 
 /**
  * A match, small enough to send ten times a second. The other window rebuilds
@@ -27,6 +29,9 @@ export type Live = {
   traps: Trap[]
   ghostTraps: Trap[]
   aim: Scene['aim']
+  slash: Scene['slash']
+  gate?: Shut & { t: number }
+  flare?: Flare
   score: number
   wins: boolean[]
   duel?: LiveDuel
@@ -55,6 +60,7 @@ export function liveOf(m: Match, id: string): Live {
   const round = m.plan.index
   const before = m.recording.traps[round - 1]
   const { duel } = m.hud
+  const { gate, flare } = m.plan
   const sent = (s: Squad): Sent => ({ id: s.id, made: s.made })
   return {
     id,
@@ -68,6 +74,9 @@ export function liveOf(m: Match, id: string): Live {
     traps: m.traps,
     ghostTraps: m.ghostTraps,
     aim: m.aim,
+    slash: m.slash,
+    gate: gate && { a: gate.a, b: gate.b, x: gate.x, y: gate.y, t: gate.t },
+    flare,
     score: m.hud.score,
     wins: m.hud.log.map((r) => r.won),
     duel: duel
@@ -118,6 +127,7 @@ export class Mirror implements Scene {
   landed: number[] = []
   ghostTraps: Trap[] = []
   aim: Scene['aim'] = null
+  slash: Scene['slash'] = null
   result: RoundResult | null = null
 
   constructor(live: Live) {
@@ -136,7 +146,8 @@ export class Mirror implements Scene {
     if (live.squad !== this.squad.id) this.squad = received({ id: live.squad, made: live.made })
     // A new order may belong to a moment we already drew, so the round is run again with it.
     const herd = this.plan.herd
-    if (newRound || (herd && herd.orders.length !== live.duel!.orders.length)) this.plan = this.planFor(live)
+    const used = !live.gate !== !this.plan.gate || !live.flare !== !this.plan.flare
+    if (newRound || used || (herd && herd.orders.length !== live.duel!.orders.length)) this.plan = this.planFor(live)
     // Our own clock runs on between messages. Only correct it when it has drifted.
     if (live.phase !== this.phase || Math.abs(live.t - this.t) > 0.25) this.t = live.t
     this.phase = live.phase
@@ -144,6 +155,7 @@ export class Mirror implements Scene {
     this.landed = live.traps.map((_, i) => this.landed[i] ?? this.age)
     this.ghostTraps = live.ghostTraps
     this.aim = live.aim
+    this.slash = live.slash
     this.follow()
     this.result = this.phase === 'replay' || this.phase === 'snap' ? scoreRound(this.plan, this.traps) : null
   }
@@ -155,9 +167,19 @@ export class Mirror implements Scene {
   }
 
   private planFor(live: Live): RoundPlan {
-    return live.duel
+    let plan = live.duel
       ? planDuel(live.seed, live.round, live.duel.orders)
       : planRound(this.squad, live.seed, live.round, live.lanes)
+    const { gate, flare } = live
+    const lit = () => {
+      if (flare) plan = withFlare(plan, flare, flare.t)
+    }
+    // Whichever was used first changed what the other one met.
+    const first = !!flare && !!gate && flare.t < gate.t
+    if (first) lit()
+    if (gate && !live.duel) plan = withGate(plan, gate, gate.t)
+    if (!first) lit()
+    return plan
   }
 
   /** Runs a steered squad up to now, and to the end once every order is in. */

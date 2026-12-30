@@ -18,7 +18,7 @@ const FAST = 900
 const RAMP = 0.35
 const NUDGE = 6
 
-/** Play with arrow keys or WASD, holding Space or Enter like a mouse button. */
+/** Play with arrow keys or WASD, using Space or Enter like a mouse button. G shuts the bridge under the cursor. */
 export function keyboard(match: Match) {
   const down = new Set<string>()
   let going = 0
@@ -36,7 +36,7 @@ export function keyboard(match: Match) {
       if (e.repeat) return
       match.steer(0, 0)
       match.press(match.cursor!)
-    }
+    } else if (e.code === 'KeyG' && !e.repeat) match.shutHere()
   }
   const release = (e: KeyboardEvent) => {
     down.delete(e.code)

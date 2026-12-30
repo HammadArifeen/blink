@@ -111,7 +111,8 @@ export function flipMap(map: GameMap): GameMap {
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
 
-function shortest(map: GameMap, from: NodeId, to: NodeId): NodeId[] {
+/** `shut` is a bridge nobody can cross. `lean` settles ties: 1 toward the first lane, -1 toward the last. */
+function search(map: GameMap, from: NodeId, to: NodeId, shut?: [NodeId, NodeId], lean = 0): NodeId[] | null {
   const cost = new Map<NodeId, number>([[from, 0]])
   const prev = new Map<NodeId, NodeId>()
   const open = new Set<NodeId>([from])
@@ -122,8 +123,8 @@ function shortest(map: GameMap, from: NodeId, to: NodeId): NodeId[] {
     open.delete(cur)
     for (const [a, b] of map.edges) {
       const next = a === cur ? b : b === cur ? a : null
-      if (!next) continue
-      const c = cost.get(cur)! + dist(map.nodes[cur], map.nodes[next])
+      if (!next || (shut && shut.includes(a) && shut.includes(b))) continue
+      const c = cost.get(cur)! + dist(map.nodes[cur], map.nodes[next]) + Number(next[1]) * lean * 0.01
       if (c < (cost.get(next) ?? Infinity) - 1e-6) {
         cost.set(next, c)
         prev.set(next, cur)
@@ -134,10 +135,24 @@ function shortest(map: GameMap, from: NodeId, to: NodeId): NodeId[] {
   const path = [to]
   while (path[0] !== from) {
     const p = prev.get(path[0])
-    if (!p) throw new Error(`${map.id}: no route ${from} to ${to}`)
+    if (!p) return null
     path.unshift(p)
   }
   return path
+}
+
+function shortest(map: GameMap, from: NodeId, to: NodeId): NodeId[] {
+  const path = search(map, from, to)
+  if (!path) throw new Error(`${map.id}: no route ${from} to ${to}`)
+  return path
+}
+
+/** The shortest way on when a bridge is shut: to their own exit if they can still reach it, otherwise to any. */
+export function detour(map: GameMap, from: NodeId, to: NodeId, shut: [NodeId, NodeId], lean: number): NodeId[] | null {
+  const own = search(map, from, to, shut, lean)
+  if (own) return own
+  const others = (['g0', 'g1', 'g2'] as const).map((g) => search(map, from, g, shut, lean)).filter((p) => p !== null)
+  return others.sort((a, b) => a.length - b.length)[0] ?? null
 }
 
 /** Flipping a map keeps its distances, so routes are shared by map id. */

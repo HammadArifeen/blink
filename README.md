@@ -4,7 +4,7 @@
 
 **[Play it in your browser](https://hammadarifeen.github.io/blink/)**, with the sound on.
 
-Blink is a booth game about reading your opponent. You see a squad for about a second. Then it goes dark, they keep moving, and you have to trap them where you think they will be. Every squad has a habit. Learn it before the match ends.
+Blink is a booth game about reading your opponent. You see a squad for about a second. Then it goes dark, they keep moving, and you have to trap them where you think they will be. You can also shut a bridge to turn them back, or light a flare to find them. Every squad has a habit. Learn it before the match ends.
 
 ![A round in the dark, with notes from earlier rounds on the left](docs/match.jpg)
 

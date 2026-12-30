@@ -36,7 +36,14 @@ export function turnPlan(plan: RoundPlan): RoundPlan {
       map: turnMap(plan.map),
       runners: plan.runners.map(turnRunner),
       pings: plan.pings.map(turned),
-      coach: plan.coach && { ...plan.coach, target: plan.coach.target && turned(plan.coach.target) },
+      gate: plan.gate && turned(plan.gate),
+      flare: plan.flare && turned(plan.flare),
+      coach: plan.coach && {
+        ...plan.coach,
+        target: plan.coach.target && turned(plan.coach.target),
+        gate: plan.coach.gate && turned(plan.coach.gate),
+        light: plan.coach.light && turn(plan.coach.light),
+      },
     }
     plans.set(plan, out)
   }
@@ -57,4 +64,5 @@ export const turnScene = (m: Scene): Scene => ({
   result: m.result,
   aim: m.aim && { ...m.aim, at: turn(m.aim.at) },
   cursor: m.cursor && turn(m.cursor),
+  slash: m.slash && { from: turn(m.slash.from), to: turn(m.slash.to) },
 })

@@ -2,13 +2,15 @@ import { memo } from 'react'
 import { WORLD } from '../game/maps.ts'
 import type { RoundPlan, Trap } from '../game/sim.ts'
 import { ROUNDS, runnerAt } from '../game/sim.ts'
+import { along } from '../game/tools.ts'
 import { useUpright } from './upright.ts'
 
 type NoteProps = { plan: RoundPlan; traps: Trap[]; color: string; upright: boolean }
 
 /** One past round: where they started, where they went in the dark, and your traps. */
 const Note = memo(function Note({ plan, traps, color, upright }: NoteProps) {
-  const { map } = plan
+  const { map, gate } = plan
+  const u = gate && along(map, gate)
   const lanes = map.edges.map(([a, b]) => `M${map.nodes[a].x} ${map.nodes[a].y}L${map.nodes[b].x} ${map.nodes[b].y}`).join('')
   const trail = (from: number, to: number) =>
     plan.runners
@@ -32,6 +34,9 @@ const Note = memo(function Note({ plan, traps, color, upright }: NoteProps) {
       <path d={lanes} className="note-lanes" />
       <path d={trail(0, plan.glimpse)} className="note-seen" stroke={color} />
       <path d={trail(plan.glimpse, plan.lock)} className="note-dark" stroke={color} />
+      {gate && u && (
+        <path d={`M${gate.x - u.y * 62} ${gate.y + u.x * 62}L${gate.x + u.y * 62} ${gate.y - u.x * 62}`} className="note-gate" />
+      )}
       {traps.map((t, i) => (
         <circle key={i} cx={t.x} cy={t.y} r={t.r} className="note-trap" />
       ))}

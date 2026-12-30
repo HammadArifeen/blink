@@ -218,6 +218,24 @@ export const sound = {
       air(900, 500, 0.05, 0.16, pan, at)
     }
   },
+  swipe: (pan: number) => air(600, 2600, 0.13, 0.35, pan),
+  /** A heavy door drops and bolts. */
+  gate: (pan: number) => {
+    tone({ f: 110, to: 48, d: 0.24, v: 0.7, pan })
+    tone({ f: 392, to: 370, d: 0.3, type: 'square', v: 0.09, pan, at: 0.03, echo: 0.8 })
+    air(2400, 700, 0.12, 0.35, pan)
+  },
+  /** Somebody ran into it. Hollow, so it is never taken for a footstep. */
+  knock: (pan: number) => {
+    tone({ f: 330, to: 250, d: 0.09, type: 'square', v: 0.16, pan, echo: 0.7 })
+    tone({ f: 165, to: 120, d: 0.13, v: 0.55, pan, echo: 0.5 })
+  },
+  /** A match strikes. If it finds anybody, they squeak. */
+  flare: (pan: number, found: boolean) => {
+    air(900, 5200, 0.3, 0.4, pan)
+    tone({ f: 880, to: 1320, d: 0.35, type: 'triangle', v: 0.2, pan, echo: 1 })
+    if (found) [0.12, 0.2, 0.27].forEach((at, i) => tone({ f: 980 + i * 140, to: 1500 + i * 140, d: 0.07, type: 'triangle', v: 0.17, pan, at }))
+  },
   chargeStart: (pan: number) => {
     charge?.stop()
     charge = startCharge(pan)

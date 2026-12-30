@@ -128,7 +128,7 @@ export function Results({ match, next, record, onRematch, onNext, onMake, onHome
       <section className="file">
         <div className="habit">
           {/* Round three: late enough to be typical, and never the twist. */}
-          <Replay squad={squad} plan={match.plans[2]} label={`Replay of round 3. ${squad.tell}`} />
+          <Replay squad={squad} plan={match.plans[2].free ?? match.plans[2]} label={`Replay of round 3. ${squad.tell}`} />
           <div>
             <h2>The habit</h2>
             <p>{squad.tell}</p>

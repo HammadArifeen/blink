@@ -27,7 +27,7 @@ export function readOf(squad: Squad, seed: number, plans: RoundPlan[], log: Roun
     cracked: typical.length - from >= 2 ? from : null,
     caught: log.reduce((n, r) => n + r.caught, 0),
     glimpse: plans.reduce(
-      (n, plan) => n + scoreRound(plan, botTraps('literal', squad, seed, plan, [0, 0, 0], 0.45, 0)).caught,
+      (n, plan) => n + scoreRound(plan.free ?? plan, botTraps('literal', squad, seed, plan.free ?? plan, [0, 0, 0], 0.45, 0)).caught,
       0,
     ),
     sawTwist: twisted ? log[ROUNDS - 1].won : null,

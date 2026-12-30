@@ -1,10 +1,12 @@
-import type { Pt } from './maps.ts'
+import type { NodeId, Pt } from './maps.ts'
 import { WORLD, route } from './maps.ts'
 import type { Rng } from './rng.ts'
 import { makeRng, mix, range } from './rng.ts'
 import type { LaneCount, RoundPlan, Runner, Trap } from './sim.ts'
-import { ROUNDS, TRAP, TRAPS, countLanes, planRound, runnerAt, scoreRound, trapAfterHold } from './sim.ts'
+import { ROUNDS, TRAP, TRAPS, countLanes, measure, planRound, runnerAt, scoreRound, trapAfterHold, travelled } from './sim.ts'
 import type { Squad } from './squads.ts'
+import type { Shut } from './tools.ts'
+import { canShut, withGate } from './tools.ts'
 
 /**
  * Scripted players. They balance the game in tests, and one of them stands in
@@ -15,17 +17,42 @@ export type BotKind = 'random' | 'literal' | 'reader'
 const wobble = (rng: Rng, n: number) => (rng() + rng() + rng() - 1.5) * n
 
 /** Believes what the glimpse showed: same lane, same speed. */
-function takenLiterally(plan: RoundPlan): Pt[] {
+function takenLiterally(plan: RoundPlan): Runner[] {
   return plan.runners.map((r) => {
     const l = r.lane
     const path = route(plan.map, [`s${l}`, `e${l}`, `m${l}`, `g${l}`])
-    const cum = [0]
-    for (let i = 1; i < path.length; i++) {
-      cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y))
-    }
-    const asSeen: Runner = { ...r, path, cum, pace: [] }
-    return runnerAt(asSeen, plan.lock)
+    return { ...r, path, cum: measure(path), pace: [] }
   })
+}
+
+/** What a scripted player expects to happen. A reader needs two rounds of evidence before trusting the habit. */
+export function botView(kind: BotKind, squad: Squad, seed: number, plan: RoundPlan, lastTraps: LaneCount): RoundPlan {
+  if (kind === 'reader' && plan.index >= 2) return planRound(squad, seed, plan.index, lastTraps, false)
+  return { ...plan, runners: takenLiterally(plan) }
+}
+
+/** A bridge the captain is about to cross, at time `t`, that can be shut. */
+export function botGate(view: RoundPlan, t: number): Shut | null {
+  const r = view.runners[0]
+  const now = travelled(r, t)
+  const names = new Map(Object.entries(view.map.nodes).map(([id, p]) => [p, id as NodeId]))
+  for (let i = 1; i < r.path.length; i++) {
+    const a = names.get(r.path[i - 1])!
+    const b = names.get(r.path[i])!
+    const len = r.cum[i] - r.cum[i - 1]
+    // Everybody is behind the captain's mark by about four body lengths.
+    const d = Math.max(r.cum[i - 1] + 40, now + 90)
+    if (d > r.cum[i] - 40 || len < 80 || !canShut(view.map, a, b)) continue
+    const f = (d - r.cum[i - 1]) / len
+    return { a, b, x: r.path[i - 1].x + (r.path[i].x - r.path[i - 1].x) * f, y: r.path[i - 1].y + (r.path[i].y - r.path[i - 1].y) * f }
+  }
+  return null
+}
+
+/** Traps for where a view says everybody will be. */
+export function trapsFor(view: RoundPlan, seed: number, hold: number, error: number): Trap[] {
+  const rng = makeRng(mix(seed, view.index, 71))
+  return cover(view.runners.map((r) => runnerAt(r, view.lock)), Math.min(hold, TRAP.holdSeconds), rng, error)
 }
 
 function cover(points: Pt[], hold: number, rng: Rng, error: number): Trap[] {
@@ -63,22 +90,27 @@ export function botTraps(
       trapAfterHold({ x: range(rng, 80, WORLD.w - 80), y: range(rng, 80, WORLD.h - 80) }, hold),
     )
   }
-  // A reader needs two rounds of evidence before trusting the habit.
-  const believes =
-    kind === 'reader' && plan.index >= 2
-      ? planRound(squad, seed, plan.index, lastTraps, false).runners.map((r) => runnerAt(r, plan.lock))
-      : takenLiterally(plan)
-  return cover(believes, Math.min(hold, TRAP.holdSeconds), rng, error)
+  return trapsFor(botView(kind, squad, seed, plan, lastTraps), seed, hold, error)
 }
 
-export function botMatch(kind: BotKind, squad: Squad, seed: number, hold?: number, error?: number) {
+/** With `gates`, it also shuts a bridge early in every round that allows it. */
+export function botMatch(kind: BotKind, squad: Squad, seed: number, hold = 0.45, error = 45, gates = false) {
   let last: LaneCount = [0, 0, 0]
   let score = 0
   let wins = 0
   const rounds = []
   for (let i = 0; i < ROUNDS; i++) {
-    const plan = planRound(squad, seed, i, last)
-    const traps = botTraps(kind, squad, seed, plan, last, hold, error)
+    let plan = planRound(squad, seed, i, last)
+    let traps = botTraps(kind, squad, seed, plan, last, hold, error)
+    if (gates && plan.tools.gate) {
+      const view = botView(kind, squad, seed, plan, last)
+      const at = plan.glimpse + 0.5
+      const shut = botGate(view, at)
+      if (shut) {
+        plan = withGate(plan, shut, at)
+        traps = trapsFor(withGate(view, shut, at), seed, hold, error)
+      }
+    }
     const res = scoreRound(plan, traps)
     last = countLanes(plan.map, traps)
     score += res.score
