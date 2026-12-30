@@ -1,22 +1,31 @@
 import { useEffect, useState } from 'react'
+import { autoplay } from './game/autoplay.ts'
+import { wasFooled } from './game/custom.ts'
 import { LESSONS, planLesson } from './game/lesson.ts'
 import type { Ghost } from './game/match.ts'
 import { Match } from './game/match.ts'
 import { setMuted, sound, wakeSound } from './game/sound.ts'
 import type { Squad } from './game/squads.ts'
 import { ROOKIES, SQUADS } from './game/squads.ts'
+import { Maker } from './ui/Maker.tsx'
 import { Play } from './ui/Play.tsx'
 import { Results } from './ui/Results.tsx'
 import { Select } from './ui/Select.tsx'
+import type { Made } from './ui/made.ts'
+import { addMade, countMeeting, readMade } from './ui/made.ts'
 
 type Screen =
   | { at: 'select' }
   | { at: 'lesson'; id: number; then: Extract<Screen, { at: 'play' }> | null }
   | { at: 'play'; id: number; squad: Squad; seed: number; ghost?: Ghost }
   | { at: 'results'; match: Match }
+  | { at: 'make' }
+  | { at: 'demo'; id: number; squad: Squad; seed: number }
 
 /** An abandoned booth returns to the start for the next person. */
 const IDLE_MS = 45_000
+/** The menu gives way sooner, to a match that plays itself. */
+const DEMO_MS = 30_000
 const TAUGHT = 'blink.taught'
 let ids = 0
 
@@ -37,12 +46,18 @@ function rememberTaught(yes: boolean) {
   }
 }
 
+function nextDemo(): Screen {
+  const id = ++ids
+  return { at: 'demo', id, squad: SQUADS[id % SQUADS.length], seed: Math.floor(Math.random() * 2 ** 31) }
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ at: 'select' })
   const [squad, setSquad] = useState<Squad>(SQUADS[0])
   const [known, setKnown] = useState<ReadonlySet<string>>(new Set())
   const [taught, setTaught] = useState(wasTaught)
   const [quiet, setQuiet] = useState(false)
+  const [made, setMade] = useState<Made[]>(readMade)
 
   const play = (s: Squad, ghost?: Ghost) => {
     setSquad(s)
@@ -56,6 +71,23 @@ export default function App() {
     setScreen(taught ? match : { at: 'lesson', id: ++ids, then: match })
   }
 
+  /** The next person starts with nothing given away. */
+  const fresh = (next: Squad) => {
+    setSquad(next)
+    setKnown(new Set())
+    setTaught(false)
+    rememberTaught(false)
+    setScreen({ at: 'select' })
+  }
+
+  const finish = (match: Match) => {
+    const { squad: met, hud } = match
+    // Only a first meeting counts. After that the player knows the habit.
+    if (met.made && !known.has(met.id)) setMade(countMeeting(met.id, wasFooled(hud.log)))
+    setKnown((k) => new Set(k).add(met.id))
+    setScreen({ at: 'results', match })
+  }
+
   const endLesson = (then: Screen | null) => {
     setTaught(true)
     rememberTaught(true)
@@ -63,7 +95,8 @@ export default function App() {
   }
 
   // A match always ends by itself. Everything else waits for a person.
-  const waits = screen.at !== 'play'
+  const waits = screen.at !== 'play' && screen.at !== 'demo'
+  const onMenu = screen.at === 'select'
   useEffect(() => {
     if (!waits) return
     let timer = 0
@@ -72,11 +105,11 @@ export default function App() {
       setKnown(new Set())
       setTaught(false)
       rememberTaught(false)
-      setScreen({ at: 'select' })
+      setScreen(onMenu ? nextDemo() : { at: 'select' })
     }
     const wake = () => {
       clearTimeout(timer)
-      timer = window.setTimeout(reset, IDLE_MS)
+      timer = window.setTimeout(reset, onMenu ? DEMO_MS : IDLE_MS)
     }
     wake()
     const events = ['pointerdown', 'pointermove', 'keydown'] as const
@@ -85,7 +118,13 @@ export default function App() {
       clearTimeout(timer)
       events.forEach((e) => removeEventListener(e, wake))
     }
-  }, [waits])
+  }, [waits, onMenu])
+
+  // The demo is silent, whatever the sound setting.
+  const demo = screen.at === 'demo'
+  useEffect(() => {
+    setMuted(quiet || demo)
+  }, [quiet, demo])
 
   // Every button sounds the same, so the sounds are attached once.
   useEffect(() => {
@@ -116,6 +155,7 @@ export default function App() {
         <Select
           squad={squad}
           known={known}
+          made={made}
           onPick={(s) => {
             setSquad(s)
             sound.motif(s.motif)
@@ -123,6 +163,8 @@ export default function App() {
           onPlay={() => play(squad)}
           onDuel={(e) => play(squad, { name: e.name, run: e.run! })}
           onLesson={() => setScreen({ at: 'lesson', id: ++ids, then: null })}
+          onMake={() => setScreen({ at: 'make' })}
+          onFresh={() => fresh(SQUADS[0])}
         />
       )}
       {screen.at === 'lesson' && (
@@ -141,10 +183,18 @@ export default function App() {
           make={() => new Match(screen.squad, screen.seed, { ghost: screen.ghost })}
           hint={!known.has(screen.squad.id)}
           leave="Quit match"
-          onDone={(match) => {
-            setKnown((k) => new Set(k).add(match.squad.id))
-            setScreen({ at: 'results', match })
-          }}
+          onDone={finish}
+          onLeave={() => setScreen({ at: 'select' })}
+        />
+      )}
+      {screen.at === 'demo' && (
+        <Play
+          key={screen.id}
+          make={() => new Match(screen.squad, screen.seed)}
+          hint={false}
+          leave=""
+          drive={autoplay()}
+          onDone={() => setScreen(nextDemo())}
           onLeave={() => setScreen({ at: 'select' })}
         />
       )}
@@ -152,17 +202,26 @@ export default function App() {
         <Results
           match={screen.match}
           next={next}
+          record={made.find((m) => m.id === screen.match.squad.id)}
           onRematch={() => play(squad)}
           onNext={() => play(next)}
+          onMake={() => setScreen({ at: 'make' })}
           onHome={() => setScreen({ at: 'select' })}
         />
       )}
-      <button
+      {screen.at === 'make' && (
+        <Maker
+          made={made}
+          onSave={(recipe) => setMade(addMade(recipe))}
+          onHandOver={fresh}
+          onLeave={() => setScreen({ at: 'select' })}
+        />
+      )}
+      {!demo && <button
         className={`mute ${inMatch ? 'in-play' : ''}`}
         aria-pressed={quiet}
         aria-label="Mute sound"
         onClick={() => {
-          setMuted(!quiet)
           setQuiet(!quiet)
         }}
       >
@@ -170,7 +229,7 @@ export default function App() {
           <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor" />
           {quiet ? <path d="m16 9.5 5 5m0-5-5 5" /> : <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4" />}
         </svg>
-      </button>
+      </button>}
     </>
   )
 }

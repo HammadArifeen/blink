@@ -10,6 +10,17 @@ The hackathon rules ask for the entrant's own ideas, so this file records them a
 - **Claude:** wrote the prototype code, the first six habits, three maps and the scoring values, for the entrant to play and revise.
 - **Entrant:** played the prototype and kept the concept. Asked for a short first-time tutorial, much more audio feedback, and more visual polish that stays clear and elegant to read.
 - **Claude:** proposed and built how to do that: a hands-on practice of four rounds, characters with eyes, the lights-out as an eyelid closing, and a full set of synthesised sounds. Also added three squads (Undertow, Encore, Blackout), two maps (Cascade, Hourglass), duels against saved runs and a second-screen scoreboard, for the entrant to review.
+- **Entrant:** asked for more improvements before preparing the submission, and left the choice to Claude.
+- **Claude:** chose and built three: notes from earlier rounds on screen, a summary of how well the player read the squad, and a self-playing demo for an empty booth. For the entrant to review.
+- **Entrant:** asked for more improvements again.
+- **Claude:** chose and built the live crowd view on the second screen, and announcements for new scores. For the entrant to review.
+- **Entrant:** kept the live crowd view, knowing that the crowd could shout out the answer.
+- **Claude:** suggested a squad maker, keyboard play and an overall champion.
+- **Entrant:** approved the squad maker, with keyboard play after it.
+- **Claude:** built both. Chose the 15 habits, names from a word list instead of typed ones, fooled meaning fewer than three rounds won, and nine squads at most. For the entrant to review.
+- **Entrant:** asked for the submission to be prepared.
+- **Claude:** drafted the write-ups and the video script, and chose the MIT licence, for the entrant to review.
+- **Entrant:** approved publishing the project publicly as "blink".
 
 ## Still the entrant's to decide
 

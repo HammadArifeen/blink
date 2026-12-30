@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Match } from '../game/match.ts'
-import { drawReplay } from '../game/render.ts'
+import type { Read } from '../game/read.ts'
+import { readOf } from '../game/read.ts'
 import { ROUNDS } from '../game/sim.ts'
 import { sound } from '../game/sound.ts'
 import type { Squad } from '../game/squads.ts'
 import { Board } from './Board.tsx'
 import { Buddy } from './Buddy.tsx'
 import { Tally } from './Tally.tsx'
+import { Replay } from './Replay.tsx'
+import type { Made } from './made.ts'
+import { recordLine } from './made.ts'
 import type { Entry } from './scores.ts'
 import { makesBoard, saveScore, topScores } from './scores.ts'
 
 type Props = {
   match: Match
   next: Squad
+  /** How this squad has done, when a player made it. */
+  record: Made | undefined
   onRematch: () => void
   onNext: () => void
+  onMake: () => void
   onHome: () => void
 }
 
@@ -25,38 +32,25 @@ function verdict(wins: number): string {
   return 'They read you'
 }
 
-/** Round three on a loop: late enough to be typical, and never the twist. */
-function HabitReplay({ match }: { match: Match }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const el = ref.current!
-    const ctx = el.getContext('2d')!
-    const plan = match.plans[2]
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const t0 = performance.now()
-    let frame = 0
-    const loop = (now: number) => {
-      const { clientWidth: w, clientHeight: h } = el
-      const dpr = Math.min(2, devicePixelRatio || 1)
-      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
-        el.width = Math.round(w * dpr)
-        el.height = Math.round(h * dpr)
-      }
-      drawReplay(ctx, match.squad, plan, w, h, dpr, still ? plan.lock / 1.7 : Math.max(0, now - t0) / 1000)
-      if (!still) frame = requestAnimationFrame(loop)
-    }
-    frame = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(frame)
-  }, [match])
-  return <canvas ref={ref} className="habit-map" role="img" aria-label={`Replay of round 3. ${match.squad.tell}`} />
+function readLine({ cracked, sawTwist }: Read): string {
+  const start =
+    cracked === null
+      ? 'They kept you guessing.'
+      : cracked === 0
+        ? 'You had their habit from the first round.'
+        : `You had their habit by round ${cracked + 1}.`
+  if (sawTwist === null) return start
+  if (sawTwist) return `${start} You even caught them breaking it.`
+  return cracked === null ? start : `${start} Then they broke it.`
 }
 
-export function Results({ match, next, onRematch, onNext, onHome }: Props) {
+export function Results({ match, next, record, onRematch, onNext, onMake, onHome }: Props) {
   const { squad, hud } = match
   const wins = hud.log.filter((r) => r.won).length
   const [entries, setEntries] = useState<Entry[]>(() => topScores(squad.id))
   const [name, setName] = useState('')
   const [saved, setSaved] = useState<number | null>(null)
+  const [read] = useState(() => readOf(squad, match.seed, match.plans, hud.log))
   const canSave = saved === null && makesBoard(squad.id, hud.score)
   const gap = hud.score - hud.ghostScore
   const rival = hud.ghostName ? `${hud.ghostName}’s run` : 'the sample ghost'
@@ -94,6 +88,19 @@ export function Results({ match, next, onRematch, onNext, onHome }: Props) {
             ? `Level with ${rival}`
             : `${Math.abs(gap).toLocaleString('en-US')} ${gap > 0 ? 'ahead of' : 'behind'} ${rival}`}
         </p>
+        <div className="read">
+          <p>{readLine(read)}</p>
+          <dl>
+            <div>
+              <dt>You caught</dt>
+              <dd>{read.caught}</dd>
+            </div>
+            <div>
+              <dt>Trusting the glimpse would catch</dt>
+              <dd>{read.glimpse}</dd>
+            </div>
+          </dl>
+        </div>
         <ol className="rounds">
           {hud.log.map((r, i) => (
             <li key={i} className={r.won ? 'won' : 'lost'} style={{ animationDelay: `${0.15 + i * 0.09}s` }}>
@@ -110,6 +117,9 @@ export function Results({ match, next, onRematch, onNext, onHome }: Props) {
           <button className="second" onClick={onNext}>
             Face {next.name}
           </button>
+          <button className="quiet" onClick={onMake}>
+            Make your own squad
+          </button>
           <button className="quiet" onClick={onHome}>
             All squads
           </button>
@@ -117,11 +127,13 @@ export function Results({ match, next, onRematch, onNext, onHome }: Props) {
       </section>
       <section className="file">
         <div className="habit">
-          <HabitReplay match={match} />
+          {/* Round three: late enough to be typical, and never the twist. */}
+          <Replay squad={squad} plan={match.plans[2]} label={`Replay of round 3. ${squad.tell}`} />
           <div>
             <h2>The habit</h2>
             <p>{squad.tell}</p>
             {hud.twist && <p>{squad.twistTell}</p>}
+            {record && <p className="record">{`Made by ${record.by}. ${recordLine(record)}.`}</p>}
           </div>
         </div>
         {canSave && (

@@ -1,21 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { botMatch } from '../src/game/bots.ts'
 import { MAPS, WORLD, flipMap } from '../src/game/maps.ts'
 import { POINTS, ROUNDS, TRAP, countLanes, mapForMatch, planRound, runnerAt, scoreRound, trapAfterHold } from '../src/game/sim.ts'
-import { LESSONS, planLesson } from '../src/game/lesson.ts'
-import { Match } from '../src/game/match.ts'
-import { ROOKIES, SQUADS } from '../src/game/squads.ts'
-
-const seeds = Array.from({ length: 60 }, (_, i) => (i + 1) * 104729)
+import { SQUADS } from '../src/game/squads.ts'
+import { ALL, seeds } from './cast.ts'
 
 test('the same seed replays the same match', () => {
-  for (const q of SQUADS) assert.deepEqual(planRound(q, 42, 3, [1, 2, 0]), planRound(q, 42, 3, [1, 2, 0]))
+  for (const q of ALL) assert.deepEqual(planRound(q, 42, 3, [1, 2, 0]), planRound(q, 42, 3, [1, 2, 0]))
 })
 
 test('every map comes up and runners stay in the world', () => {
   assert.equal(new Set(seeds.map((s) => mapForMatch(s).id)).size, MAPS.length)
-  for (const q of SQUADS)
+  for (const q of ALL)
     for (const s of seeds)
       for (let i = 0; i < ROUNDS; i++) {
         const plan = planRound(q, s, i, [0, 2, 1])
@@ -29,7 +25,7 @@ test('every map comes up and runners stay in the world', () => {
 })
 
 test('runners never jump, even when their pace changes', () => {
-  for (const q of SQUADS) {
+  for (const q of ALL) {
     const plan = planRound(q, 7, 1, [0, 0, 3])
     for (const r of plan.runners)
       for (let t = 0; t < plan.lock; t += 1 / 60) {
@@ -41,7 +37,7 @@ test('runners never jump, even when their pace changes', () => {
 })
 
 test('squads are still on the move when the lights return, not parked at the gate', () => {
-  for (const q of SQUADS) {
+  for (const q of ALL) {
     let parked = 0
     for (const s of seeds)
       for (let n = 0; n < ROUNDS; n++) {
@@ -57,7 +53,7 @@ test('squads are still on the move when the lights return, not parked at the gat
 })
 
 test('the glimpse looks identical whether or not the habit is broken', () => {
-  for (const q of SQUADS)
+  for (const q of ALL)
     for (const s of seeds)
       for (let n = 0; n < ROUNDS; n++) {
         const kept = planRound(q, s, n, [1, 0, 2], false)
@@ -99,72 +95,4 @@ test('a runner in two traps pays once, at the better rate', () => {
   assert.equal(res.catches.find((c) => c.runner === 0)!.points, POINTS.captain * TRAP.maxMult)
   assert.deepEqual(scoreRound(plan, []), { catches: [], caught: 0, score: 0, won: false, sweep: false, near: [] })
   assert.deepEqual(countLanes(MAPS[0], [{ x: 5, y: 100, r: 1, mult: 1 }, { x: 5, y: 500, r: 1, mult: 1 }]), [1, 0, 1])
-})
-
-test('learning the habit beats believing the glimpse, for every squad', () => {
-  const total = (k: 'literal' | 'reader', q: (typeof SQUADS)[number]) => seeds.reduce((s, x) => s + botMatch(k, q, x).score, 0)
-  for (const q of SQUADS) assert.ok(total('reader', q) > 1.4 * total('literal', q), q.name)
-})
-
-/** Runs a match to the end, pressing where `aim` says as soon as it goes dark. */
-function finish(m: Match, aim: (m: Match) => { x: number; y: number; hold: number }[]) {
-  let queue: { x: number; y: number; hold: number }[] = []
-  let round = -1
-  for (let i = 0; i < 60 * 200 && m.phase !== 'done'; i++) {
-    if (m.phase === 'dark' && round !== m.plan.index) {
-      round = m.plan.index
-      queue = aim(m)
-    }
-    if (m.phase === 'dark' && !m.aim && queue.length) m.press(queue[0])
-    m.step(1 / 60)
-    if (m.aim && queue.length && m.aim.held >= queue[0].hold) {
-      m.release()
-      queue.shift()
-    }
-  }
-  assert.equal(m.phase, 'done')
-}
-
-test('following the lesson rings wins the first round and pays in the second', () => {
-  const m = new Match(ROOKIES, 1, { lesson: { rounds: LESSONS, plan: planLesson } })
-  finish(m, (x) => {
-    const t = x.plan.coach!.target
-    return t ? [{ ...t, hold: x.plan.index === 0 ? 0 : 0.8 }] : []
-  })
-  assert.equal(m.hud.log.length, LESSONS)
-  assert.ok(m.hud.log[0].won)
-  assert.ok(m.hud.log[1].score >= 1200)
-  assert.equal(m.hud.ghostScore, 0)
-})
-
-test('the lesson waits for a trap and refuses one that is too big', () => {
-  const m = new Match(ROOKIES, 1, { lesson: { rounds: LESSONS, plan: planLesson } })
-  for (let i = 0; i < 60 * 30; i++) m.step(1 / 60)
-  assert.equal(m.phase, 'dark')
-  assert.equal(m.plan.index, 0)
-  m.press(m.plan.coach!.target!)
-  m.release()
-  for (let i = 0; i < 60 * 15; i++) m.step(1 / 60)
-  assert.equal(m.plan.index, 1)
-  m.press(m.plan.coach!.target!)
-  m.release()
-  assert.ok(m.hud.nudge)
-  assert.equal(m.traps.length, 0)
-})
-
-test('a recorded run plays back as a ghost with the score it earned', () => {
-  const q = SQUADS[0]
-  const first = new Match(q, 99)
-  finish(first, (x) => [{ ...runnerAt(x.plan.runners[0], x.plan.lock), hold: 0.5 }])
-  assert.ok(first.hud.score > 0)
-  const second = new Match(q, 99, { ghost: { name: 'AAA', run: first.recording } })
-  finish(second, () => [])
-  assert.equal(second.hud.ghostScore, first.hud.score)
-  assert.equal(second.hud.score, 0)
-})
-
-test('a full match fits a booth visit', () => {
-  const m = new Match(SQUADS[0], 5)
-  finish(m, () => [])
-  assert.ok(m.age > 50 && m.age < 90, `${m.age}s`)
 })

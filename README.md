@@ -1,0 +1,42 @@
+# Blink
+
+**One look, then the lights go out. Trap them where they'll be.**
+
+Blink is a booth game about reading your opponent. You see a squad for about a second. Then it goes dark, they keep moving, and you have to trap them where you think they will be. Every squad has a habit. Learn it before the match ends.
+
+![A round in the dark, with notes from earlier rounds on the left](docs/match.jpg)
+
+Made for the Event Mini Game category of the Cloud9 x JetBrains Sky's the Limit Hackathon 2026. This project is not endorsed by Cloud9 or JetBrains. All names, characters, maps and sounds are original.
+
+## Why it works at a booth
+
+- **Quick.** A match takes about 70 seconds. First-time players get a short hands-on practice, which they can skip.
+- **Fun to watch.** A second screen shows the crowd where the squad is in the dark. The player can't see it.
+- **Runs itself.** It plays a demo when nobody is there, resets between players and needs no internet connection once loaded.
+- **Keeps growing.** Players build their own squads for the next person to read, and the scoreboard counts who they fooled.
+
+![The crowd's screen: they can see the squad, the player cannot](docs/crowd.jpg)
+
+## Run it
+
+You need [Node.js](https://nodejs.org). It was built and tested with version 26.
+
+```
+cd web
+npm install
+npm run dev
+```
+
+In WebStorm, open this folder and run **Play Blink**. **Check everything** runs the tests, lint and build together. Both are in [`.run`](.run).
+
+For the second screen, choose **Open the scoreboard screen** on the menu and drag that window to another monitor.
+
+## Read more
+
+- [How the game works, booth setup and code guide](web/README.md)
+- [How it was built, including the AI's part](AI_SHOWCASE.md)
+- [Who decided what](web/DECISIONS.md)
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The bundled Archivo font is under the [SIL Open Font License](web/public/archivo-font-license.txt).

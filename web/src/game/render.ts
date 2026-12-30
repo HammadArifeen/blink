@@ -1,7 +1,7 @@
 import { drawBuddy, drawEyes, lids } from './buddy.ts'
 import type { GameMap, Pt } from './maps.ts'
 import { WORLD } from './maps.ts'
-import type { Match } from './match.ts'
+import type { Scene } from './scene.ts'
 import type { RoundPlan, Runner, Trap } from './sim.ts'
 import { TRAP, runnerAt, trapAfterHold } from './sim.ts'
 import type { Squad } from './squads.ts'
@@ -238,8 +238,14 @@ function pop(c: CanvasRenderingContext2D, text: string, x: number, y: number, si
 export class Renderer {
   /** 0 is shut (dark), 1 is wide open (light). */
   open = 0
+  /** People watching can see the squad in the dark. The player cannot. */
+  private crowd: boolean
 
-  draw(c: CanvasRenderingContext2D, m: Match, w: number, h: number, slot: Box, dpr: number, dt: number, calm: boolean) {
+  constructor(crowd = false) {
+    this.crowd = crowd
+  }
+
+  draw(c: CanvasRenderingContext2D, m: Scene, w: number, h: number, slot: Box, dpr: number, dt: number, calm: boolean) {
     const speed = calm ? 2.5 : m.lit ? 3.6 : 5.5
     this.open = clamp01(this.open + (m.lit ? dt : -dt) * speed)
     const v = fit(slot)
@@ -273,7 +279,7 @@ export class Renderer {
     if (m.phase === 'snap') this.payouts(c, m)
   }
 
-  private dark(c: CanvasRenderingContext2D, m: Match) {
+  private dark(c: CanvasRenderingContext2D, m: Scene) {
     drawMap(c, m.plan.map, DARK)
     if (m.phase !== 'dark') return
     const target = m.plan.coach?.target
@@ -287,7 +293,10 @@ export class Renderer {
       c.stroke()
       c.setLineDash([])
     }
-    this.clues(c, m)
+    if (this.crowd) {
+      drawTrails(c, m.plan, m.squad.color, m.clock)
+      this.runners(c, m)
+    } else this.clues(c, m)
     this.traps(c, m, DARK)
     if (m.aim) {
       const t = trapAfterHold(m.aim.at, m.aim.held)
@@ -297,13 +306,32 @@ export class Renderer {
       c.stroke()
       drawTrap(c, t, DARK, 1, true)
     }
+    this.cursor(c, m, '#8fdcff')
     if (!(m.plan.coach?.wait && !m.traps.length)) this.timer(c, m)
   }
 
-  private light(c: CanvasRenderingContext2D, m: Match) {
+  /** Shown during the glimpse too, so keyboard players can get in place like everybody else. */
+  private cursor(c: CanvasRenderingContext2D, m: Scene, color: string) {
+    if (!m.cursor || m.aim) return
+    const { x, y } = m.cursor
+    c.lineWidth = 3
+    c.strokeStyle = color
+    c.beginPath()
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      c.moveTo(x + dx * 7, y + dy * 7)
+      c.lineTo(x + dx * 24, y + dy * 24)
+    }
+    c.stroke()
+    circle(c, m.cursor, TRAP.max)
+    c.lineWidth = 1.5
+    c.stroke()
+  }
+
+  private light(c: CanvasRenderingContext2D, m: Scene) {
     drawMap(c, m.plan.map, LIT)
     const shown = m.phase === 'replay' || m.phase === 'snap'
     if (shown) drawTrails(c, m.plan, m.squad.color, m.clock)
+    if (m.phase === 'glimpse') this.cursor(c, m, '#006a94')
     if (m.phase === 'snap') {
       for (const g of m.ghostTraps) {
         circle(c, g, g.r)
@@ -315,11 +343,16 @@ export class Renderer {
       }
     }
     if (shown) this.traps(c, m, LIT)
+    this.runners(c, m)
+  }
+
+  /** Nearest last, so they overlap the right way. */
+  private runners(c: CanvasRenderingContext2D, m: Scene) {
     const order = m.plan.runners.map((r, i) => ({ r, i })).sort((a, b) => runnerAt(a.r, m.clock).y - runnerAt(b.r, m.clock).y)
     for (const { r, i } of order) this.runner(c, m, r, i)
   }
 
-  private runner(c: CanvasRenderingContext2D, m: Match, r: Runner, i: number) {
+  private runner(c: CanvasRenderingContext2D, m: Scene, r: Runner, i: number) {
     if (m.phase !== 'snap') {
       drawRunner(c, m.squad, r, i, m.clock, m.age)
       return
@@ -367,7 +400,7 @@ export class Renderer {
     c.globalAlpha = 1
   }
 
-  private traps(c: CanvasRenderingContext2D, m: Match, theme: Theme) {
+  private traps(c: CanvasRenderingContext2D, m: Scene, theme: Theme) {
     m.traps.forEach((t, i) => {
       const born = clamp01((m.age - m.landed[i]) / 0.24)
       let scale = 0.8 + 0.2 * spring(born)
@@ -377,7 +410,7 @@ export class Renderer {
     })
   }
 
-  private clues(c: CanvasRenderingContext2D, m: Match) {
+  private clues(c: CanvasRenderingContext2D, m: Scene) {
     for (const ping of m.plan.pings) {
       const age = m.clock - ping.t
       if (age < 0 || age > 1.5) continue
@@ -394,7 +427,7 @@ export class Renderer {
     }
   }
 
-  private payouts(c: CanvasRenderingContext2D, m: Match) {
+  private payouts(c: CanvasRenderingContext2D, m: Scene) {
     const taken: Pt[] = []
     m.traps.forEach((trap, i) => {
       let total = 0
@@ -415,7 +448,7 @@ export class Renderer {
     })
   }
 
-  private timer(c: CanvasRenderingContext2D, m: Match) {
+  private timer(c: CanvasRenderingContext2D, m: Scene) {
     const left = clamp01(1 - m.t / m.plan.dark)
     c.lineCap = 'round'
     c.lineWidth = 9

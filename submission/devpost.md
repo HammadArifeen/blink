@@ -1,0 +1,80 @@
+# Devpost form, ready to paste
+
+Category: **Category 3, Event Mini Game**
+
+## Name
+
+Blink
+
+## Tagline
+
+One look, then the lights go out. Trap them where they'll be.
+
+## Links
+
+- Repository: (after publishing)
+- Demo: (after publishing)
+- Video: (after uploading to YouTube)
+- Bonus prize: link to `AI_SHOWCASE.md` in the repository
+
+## Description
+
+**A booth game about reading your opponent.**
+
+You see a squad for about a second. Then the lights go out and they keep moving. You have three traps and about five seconds to put them where the squad will be when the lights come back.
+
+Your eyes won't save you, because every squad has a habit. Redline sprints the moment it goes dark. Hookshot shows you one side and swings to the other. Longshadow sends two runners as bait while the captain slips away. Work out the habit and you start catching them. In the last round, they might break it.
+
+**For the player**
+
+- Six rounds in about 70 seconds. Press to place a trap; hold to make it smaller and worth up to five times more.
+- A short hands-on practice the first time, which you can skip.
+- Notes from earlier rounds stay on screen, so you can look for the pattern.
+- The results show when you cracked the habit, and how many you would have caught by trusting the glimpse.
+- Mouse, touch or keyboard.
+
+**For the crowd**
+
+- A second screen shows the match live, and the crowd can see the squad in the dark. The player can't. The screen just says "Don't give it away".
+- Between matches it is a scoreboard that announces new scores.
+
+**For the next player**
+
+- Build your own squad: choose where it goes and what it does in the dark, then hand over. The scoreboard shows how many people it has fooled.
+- Duel any saved run on the same match.
+
+**For the people running the booth**
+
+- Once both screens are open, it needs no internet connection.
+- It resets for the next player when left alone, and plays a silent demo to draw people in.
+
+Nine squads, five maps and 15 player-made habits. All characters, maps and sounds are original.
+
+## Methodology
+
+**The problem.** A booth game has two audiences. The player needs something they understand at once and finish quickly. Everybody in the line needs a reason to stay. Most quick games only serve the first group, and most train one thing: aim or reaction time.
+
+**The approach.** Competitive players also win by reading people: noticing what an opponent always does, then being there first. Teams study recorded matches for exactly this. Blink turns that skill into a 70-second loop: see, predict, check, adjust. Notes from earlier rounds play the part of the recorded match.
+
+**Making sure it teaches the skill.** Two scripted players test every squad over 60 matches. One trusts the glimpse and wins 1.1 of 6 rounds on average. The other uses the habit from round three and wins 3.5. Learning the habit is what wins, not luck or fast hands.
+
+**Making it work for a line of people.** The crowd's screen gives spectators a secret to keep. Player-made squads give people a reason to come back and see who they fooled.
+
+**Making it reliable.** All movement depends only on a seed and the time, so replays, duels and the second screen always match. There is no server. 21 automated tests cover the rules, the fairness of every habit, the demo and the second screen.
+
+## JetBrains tools
+
+**WebStorm 2026.3.2** was used to open and run the project, play the game, and check it. Shared run configurations in the repository start the game (**Play Blink**) and run the tests, lint and build together (**Check everything**).
+
+The code was written with an AI agent, Claude Code, under the entrant's direction. `AI_SHOWCASE.md` and `web/DECISIONS.md` in the repository record who did what.
+
+## How to test it
+
+1. Open the demo in a desktop browser with the sound on.
+2. Press **Play Redline**. The practice takes under a minute, or choose **Skip practice**.
+3. For the crowd's screen, choose **Open the scoreboard screen** on the menu. Keep that window visible in the same browser while you play.
+4. After a match, choose **Make your own squad**.
+
+## Built with
+
+TypeScript, React, Canvas, Web Audio, Vite, WebStorm

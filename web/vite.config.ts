@@ -3,5 +3,7 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Relative paths, so the build runs from any folder: GitHub Pages, itch.io or a USB stick with a local server.
+  base: './',
   plugins: [react()],
 })

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Hud } from '../game/match.ts'
+import { sender } from '../game/live.ts'
 import type { Match } from '../game/match.ts'
-import type { Box } from '../game/render.ts'
 import { Renderer, fit, toWorld } from '../game/render.ts'
 import { RUNNERS } from '../game/sim.ts'
 import { sound } from '../game/sound.ts'
 import { Buddy } from './Buddy.tsx'
+import { Notes } from './Notes.tsx'
 import { Tally } from './Tally.tsx'
+import { area, fitCanvas } from './canvas.ts'
+import { keyboard } from './keys.ts'
 
 type Props = {
   /** Called once per mount. Give each match its own key. */
@@ -14,6 +17,8 @@ type Props = {
   /** Show the hint for a squad this player has not met. */
   hint: boolean
   leave: string
+  /** Plays by itself, for an empty booth. */
+  drive?: (match: Match) => void
   onDone: (match: Match) => void
   onLeave: () => void
 }
@@ -25,7 +30,7 @@ function headline(hud: Hud): [string, string] {
       if (coach) return ['', '']
       if (hud.round === hud.rounds - 1) return ['Last round', 'They know you’re reading them. Will they change?']
       if (hud.round === hud.rounds / 2) return ['Switch sides', 'Same squad, other direction.']
-      return [`Round ${hud.round + 1}`, hud.round === 0 ? 'Eyes on the map.' : 'What do they always do?']
+      return [`Round ${hud.round + 1}`, hud.round === 0 ? 'Eyes on the map.' : 'Check your notes. What do they always do?']
     case 'glimpse':
       return coach?.look ?? ['Look', '']
     case 'dark':
@@ -45,11 +50,12 @@ function headline(hud: Hud): [string, string] {
   }
 }
 
-export function Play({ make, hint, leave, onDone, onLeave }: Props) {
+export function Play({ make, hint, leave, drive, onDone, onLeave }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const slot = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLElement>(null)
   const [match] = useState(make)
+  const [driver] = useState(() => drive)
   const [hud, setHud] = useState<Hud>(match.hud)
   const done = useRef(onDone)
   useEffect(() => {
@@ -61,6 +67,9 @@ export function Play({ make, hint, leave, onDone, onLeave }: Props) {
     const ctx = el.getContext('2d')!
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const renderer = new Renderer()
+    // Practice and the demo are not worth a crowd.
+    const live = driver || match.hud.coach ? null : sender(String(performance.timeOrigin + performance.now()))
+    const keys = driver ? null : keyboard(match)
     let frame = 0
     let last = performance.now()
     match.listen((h) => {
@@ -71,12 +80,7 @@ export function Play({ make, hint, leave, onDone, onLeave }: Props) {
     const draw = (dt: number) => {
       // The last step of a match can unmount this screen mid-frame.
       if (!slot.current || !root.current) return
-      const { clientWidth: w, clientHeight: h } = el
-      const dpr = Math.min(2, devicePixelRatio || 1)
-      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
-        el.width = Math.round(w * dpr)
-        el.height = Math.round(h * dpr)
-      }
+      const { w, h, dpr } = fitCanvas(el)
       renderer.draw(ctx, match, w, h, area(slot.current), dpr, dt, calm)
       // Text changes colour with the eyelid, so it always contrasts with what is behind it.
       root.current.dataset.lit = String(renderer.open > 0.55)
@@ -85,7 +89,10 @@ export function Play({ make, hint, leave, onDone, onLeave }: Props) {
       // A long pause (tab hidden, laptop asleep) must not skip the round.
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
+      driver?.(match)
+      keys?.step(dt)
       match.step(dt)
+      live?.step(match, dt)
       draw(dt)
       frame = requestAnimationFrame(loop)
     }
@@ -95,9 +102,11 @@ export function Play({ make, hint, leave, onDone, onLeave }: Props) {
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(tune)
+      keys?.stop()
+      live?.stop()
       match.dispose()
     }
-  }, [match])
+  }, [match, driver])
 
   const at = (e: React.PointerEvent) => toWorld(fit(area(slot.current!)), e.clientX, e.clientY)
   const [big, small] = headline(hud)
@@ -106,16 +115,17 @@ export function Play({ make, hint, leave, onDone, onLeave }: Props) {
   const mood = hud.phase === 'snap' && hud.last ? (hud.last.won ? 'won' : 'lost') : ''
 
   return (
-    <main ref={root} className="play">
+    <main ref={root} className={drive ? 'play demo' : 'play'}>
       <canvas
         ref={canvas}
         className="field"
         aria-label="Map"
         onPointerDown={(e) => {
+          match.point(at(e))
           e.currentTarget.setPointerCapture(e.pointerId)
           match.press(at(e))
         }}
-        onPointerMove={(e) => match.drag(at(e))}
+        onPointerMove={(e) => match.point(at(e))}
         onPointerUp={() => match.release()}
         onPointerCancel={() => match.cancel()}
         onContextMenu={(e) => e.preventDefault()}
@@ -157,6 +167,9 @@ export function Play({ make, hint, leave, onDone, onLeave }: Props) {
           </div>
         )}
       </div>
+      {!lesson && (
+        <Notes plans={match.plans.slice(0, hud.round)} traps={match.recording.traps} color={squad.color} />
+      )}
       <footer className="tray">
         <div className="ammo" aria-label={`${hud.trapsLeft} traps left`}>
           {Array.from({ length: hud.trapsMax }, (_, i) => (
@@ -170,15 +183,18 @@ export function Play({ make, hint, leave, onDone, onLeave }: Props) {
                 : 'Traps'}
           </span>
         </div>
-        <button className="quiet" onClick={onLeave}>
-          {leave}
-        </button>
+        {lesson && <span className="keys">Keyboard: arrow keys to aim, Space to trap</span>}
+        {!drive && (
+          <button className="quiet" onClick={onLeave}>
+            {leave}
+          </button>
+        )}
       </footer>
+      {drive && (
+        <button className="invite" onClick={onLeave} autoFocus>
+          <span>Press anywhere to play</span>
+        </button>
+      )}
     </main>
   )
-}
-
-/** The part of the canvas the map may use, below the headline. */
-function area(el: HTMLElement): Box {
-  return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }
 }

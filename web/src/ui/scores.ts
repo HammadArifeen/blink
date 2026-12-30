@@ -21,6 +21,16 @@ export const makesBoard = (squad: string, score: number) => {
   return score > 0 && (top.length < KEEP || score > top[top.length - 1].score)
 }
 
+export function dropScores(squad: string) {
+  const all = readAll()
+  delete all[squad]
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all))
+  } catch {
+    // Nothing was stored, so there is nothing to drop.
+  }
+}
+
 export function saveScore(squad: string, name: string, score: number, run: Recording): Entry[] {
   const all = readAll()
   all[squad] = [...(all[squad] ?? []), { name, score, at: Date.now(), run }].sort((a, b) => b.score - a.score).slice(0, KEEP)

@@ -1,3 +1,4 @@
+import type { Recipe } from './custom.ts'
 import type { Lane, NodeId } from './maps.ts'
 import type { Rng } from './rng.ts'
 import { pick } from './rng.ts'
@@ -33,6 +34,8 @@ export type Squad = {
   taunt: string
   /** Their route depends on your traps, so a rival's old traps say nothing about this run. */
   reacts?: true
+  /** Set when a player made this squad. */
+  made?: Recipe
   /** A nudge for first meetings. It says where to look, not what they do. */
   watch: string
   /** Their signature, in semitones above A3. */
@@ -44,13 +47,13 @@ export type Squad = {
   plan: (ctx: HabitContext) => Intent[]
 }
 
-const LANES: readonly Lane[] = [0, 1, 2]
-const EDGE_LANES: readonly Lane[] = [0, 2]
-const opposite = (l: Lane): Lane => (2 - l) as Lane
-const straight = (l: Lane): NodeId[] => [`s${l}`, `e${l}`, `m${l}`, `g${l}`]
-const swing = (from: Lane, to: Lane): NodeId[] =>
+export const LANES: readonly Lane[] = [0, 1, 2]
+export const EDGE_LANES: readonly Lane[] = [0, 2]
+export const opposite = (l: Lane): Lane => (2 - l) as Lane
+export const straight = (l: Lane): NodeId[] => [`s${l}`, `e${l}`, `m${l}`, `g${l}`]
+export const swing = (from: Lane, to: Lane): NodeId[] =>
   from === to ? straight(from) : [`s${from}`, `e${from}`, `l${to}`, `g${to}`]
-const five = (make: (i: number) => Intent): Intent[] => [0, 1, 2, 3, 4].map(make)
+export const five = (make: (i: number) => Intent): Intent[] => [0, 1, 2, 3, 4].map(make)
 
 export const SQUADS: Squad[] = [
   {

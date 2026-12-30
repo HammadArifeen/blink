@@ -1,12 +1,12 @@
 import { botTraps } from './bots.ts'
 import type { Pt } from './maps.ts'
 import { WORLD } from './maps.ts'
+import type { Phase, Scene } from './scene.ts'
+import { REPLAY, clockAt, isLit } from './scene.ts'
 import type { Coach, LaneCount, RoundPlan, RoundResult, Trap } from './sim.ts'
 import { ROUNDS, TRAP, TRAPS, countLanes, planRound, scoreRound, trapAfterHold } from './sim.ts'
 import { sound } from './sound.ts'
 import type { Squad } from './squads.ts'
-
-export type Phase = 'intro' | 'card' | 'glimpse' | 'dark' | 'replay' | 'snap' | 'done'
 
 export type RoundLog = { won: boolean; caught: number; score: number; sweep: boolean; ghost: number }
 
@@ -43,14 +43,13 @@ export type Hud = {
 const INTRO = 3.2
 const CARD = 1.25
 const FINAL_CARD = 2
-const REPLAY = 1.8
 const SNAP = 2.4
 const LESSON_SNAP = 3.1
 
 const panOf = (p: Pt) => (p.x / WORLD.w) * 1.6 - 0.8
 
 /** Runs one match. It knows nothing about the screen; the renderer reads it. */
-export class Match {
+export class Match implements Scene {
   readonly squad: Squad
   readonly seed: number
   plan: RoundPlan
@@ -68,6 +67,7 @@ export class Match {
   ghostTraps: Trap[] = []
   result: RoundResult | null = null
   aim: { at: Pt; held: number } | null = null
+  cursor: Pt | null = null
   hud: Hud
 
   private lastTraps: LaneCount = [0, 0, 0]
@@ -120,23 +120,11 @@ export class Match {
 
   /** Simulation time: what moment of the round the runners are at. */
   get clock(): number {
-    switch (this.phase) {
-      case 'intro':
-      case 'card':
-        return 0
-      case 'glimpse':
-        return this.t
-      case 'dark':
-        return this.plan.glimpse + this.t
-      case 'replay':
-        return this.plan.lock * Math.min(1, this.t / (REPLAY - 0.15))
-      default:
-        return this.plan.lock
-    }
+    return clockAt(this.phase, this.t, this.plan)
   }
 
   get lit(): boolean {
-    return this.phase === 'glimpse' || this.phase === 'replay' || this.phase === 'snap'
+    return isLit(this.phase)
   }
 
   press(p: Pt) {
@@ -155,6 +143,19 @@ export class Match {
 
   drag(p: Pt) {
     if (this.aim) this.aim.at = this.clamp(p)
+  }
+
+  /** Pointer play: the keyboard cursor gives way. */
+  point(p: Pt) {
+    this.cursor = null
+    this.drag(p)
+  }
+
+  /** Keyboard play: move the cursor, and the trap being held with it. */
+  steer(dx: number, dy: number) {
+    const from = this.cursor ?? this.aim?.at ?? { x: WORLD.w / 2, y: WORLD.h / 2 }
+    this.cursor = this.clamp({ x: from.x + dx, y: from.y + dy })
+    if (this.aim) this.aim.at = this.cursor
   }
 
   release() {
