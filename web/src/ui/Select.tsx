@@ -73,7 +73,7 @@ export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, o
           <button className="go" onClick={onPlay} autoFocus>
             Play {squad.name}
           </button>
-          <button className="second" onClick={onVersus}>
+          <button className="second versus-link" onClick={onVersus}>
             Two players
           </button>
           <button className="quiet" onClick={onLesson}>
@@ -85,6 +85,7 @@ export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, o
             </button>
           )}
         </div>
+        <p className="needs-keys">Playing against a friend? <b>Two players</b> needs a computer with a keyboard and mouse.</p>
         <Board title={`Best against ${squad.name}`} entries={topScores(squad.id).slice(0, 3)} onDuel={onDuel} />
       </section>
       <section aria-label="Choose a squad">

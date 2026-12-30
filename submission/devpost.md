@@ -67,7 +67,7 @@ Nine squads, five maps and 15 player-made habits. All characters, maps and sound
 
 **Making it work for a line of people.** The crowd's screen gives spectators a secret to keep. Player-made squads give people a reason to come back and see who they fooled.
 
-**Making it reliable.** All movement depends only on a seed and the time, so replays, saved runs and the second screen always match. In the two-player mode it also depends on the runner's key presses, and the second screen receives those. There is no server. 30 automated tests cover the rules, the fairness of every habit, the two-player mode, the demo and the second screen.
+**Making it reliable.** All movement depends only on a seed and the time, so replays, saved runs and the second screen always match. In the two-player mode it also depends on the runner's key presses, and the second screen receives those. There is no server. 33 automated tests cover the rules, the fairness of every habit, the two-player mode, the demo and the second screen.
 
 ## JetBrains tools
 

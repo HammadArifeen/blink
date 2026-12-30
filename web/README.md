@@ -30,7 +30,7 @@ Saved scores keep the whole run. Press **Duel** beside a score to face the same 
 
 **Two players** starts *Duel in the dark*. One person steers the squad with the keyboard and the other sets traps with the mouse. They swap after three rounds. It needs both a keyboard and a mouse, and duel scores don't go on the scoreboard.
 
-On your own, you can play with a mouse, a touch screen or a keyboard: arrow keys or WASD to aim, Space or Enter to trap.
+On your own, you can play with a mouse, a touch screen or a keyboard: arrow keys or WASD to aim, Space or Enter to trap. On a phone held upright, the map turns so the squad runs up the screen, and a magnifier shows what your finger covers.
 
 ## Make a squad
 
@@ -55,6 +55,7 @@ While somebody plays, that screen becomes a live view for the crowd, who can see
 | `src/game/bots.ts` | Scripted players for balancing, and the sample ghost. |
 | `src/game/match.ts` | The phases of a match. |
 | `src/game/steer.ts` | Movement of a squad that a person steers, and the duel's rounds. |
+| `src/game/upright.ts` | Turns the picture for phones. The match itself doesn't change. |
 | `src/game/lesson.ts` | The practice rounds. |
 | `src/game/read.ts` | Works out how well the player read the squad. |
 | `src/game/autoplay.ts` | Plays the demo. |

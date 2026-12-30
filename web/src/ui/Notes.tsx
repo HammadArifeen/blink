@@ -2,9 +2,12 @@ import { memo } from 'react'
 import { WORLD } from '../game/maps.ts'
 import type { RoundPlan, Trap } from '../game/sim.ts'
 import { ROUNDS, runnerAt } from '../game/sim.ts'
+import { useUpright } from './upright.ts'
+
+type NoteProps = { plan: RoundPlan; traps: Trap[]; color: string; upright: boolean }
 
 /** One past round: where they started, where they went in the dark, and your traps. */
-const Note = memo(function Note({ plan, traps, color }: { plan: RoundPlan; traps: Trap[]; color: string }) {
+const Note = memo(function Note({ plan, traps, color, upright }: NoteProps) {
   const { map } = plan
   const lanes = map.edges.map(([a, b]) => `M${map.nodes[a].x} ${map.nodes[a].y}L${map.nodes[b].x} ${map.nodes[b].y}`).join('')
   const trail = (from: number, to: number) =>
@@ -19,7 +22,13 @@ const Note = memo(function Note({ plan, traps, color }: { plan: RoundPlan; traps
       })
       .join('')
   return (
-    <svg viewBox={`-90 -10 ${WORLD.w + 130} ${WORLD.h + 20}`} role="img" aria-label={`Round ${plan.index + 1}`}>
+    <svg
+      viewBox={upright ? `-10 -40 ${WORLD.h + 20} ${WORLD.w + 230}` : `-90 -10 ${WORLD.w + 130} ${WORLD.h + 20}`}
+      role="img"
+      aria-label={`Round ${plan.index + 1}`}
+    >
+      {/* The same quarter turn as the map. */}
+      <g transform={upright ? `matrix(0 -1 1 0 0 ${WORLD.w})` : undefined}>
       <path d={lanes} className="note-lanes" />
       <path d={trail(0, plan.glimpse)} className="note-seen" stroke={color} />
       <path d={trail(plan.glimpse, plan.lock)} className="note-dark" stroke={color} />
@@ -30,6 +39,7 @@ const Note = memo(function Note({ plan, traps, color }: { plan: RoundPlan; traps
         const p = runnerAt(r, plan.lock)
         return <circle key={i} cx={p.x} cy={p.y} r={r.captain ? 38 : 30} fill={color} className="note-end" />
       })}
+      </g>
     </svg>
   )
 })
@@ -38,6 +48,7 @@ type Props = { plans: RoundPlan[]; traps: Trap[][]; color: string; places?: numb
 
 /** `places` is how many rounds there can be to look back on. */
 export function Notes({ plans, traps, color, places = ROUNDS - 1 }: Props) {
+  const upright = useUpright()
   return (
     <aside className="notes" aria-label="What they did in earlier rounds">
       <h3 className={plans.length ? undefined : 'blank'}>What they did</h3>
@@ -45,7 +56,7 @@ export function Notes({ plans, traps, color, places = ROUNDS - 1 }: Props) {
         {plans.map((plan, i) => (
           <li key={i}>
             <span>{i + 1}</span>
-            <Note plan={plan} traps={traps[i] ?? []} color={color} />
+            <Note plan={plan} traps={traps[i] ?? []} color={color} upright={upright} />
           </li>
         ))}
         {/* Empty places hold the space, so the map never shifts when a note arrives. */}

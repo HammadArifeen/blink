@@ -26,6 +26,8 @@ The hackathon rules ask for the entrant's own ideas, so this file records them a
 - **Claude:** proposed a two-player mode called "Duel in the dark": one player steers the squad unseen while the other hunts it.
 - **Entrant:** approved building it.
 - **Claude:** built it. Chose the steering keys, the moment the runner's keys lock, letting other keys bluff, the page where players try the keys before they start, and telling each player their own habit at the end. For the entrant to review with a second person.
+- **Entrant:** asked whether it plays well on a phone, and approved improving it.
+- **Claude:** turned the map upright on phones, added a magnifier above the finger, put the words beside the map when the phone is on its side, and hid the two-player mode there because steering needs a keyboard. For the entrant to review on a real phone.
 
 ## Still the entrant's to decide
 

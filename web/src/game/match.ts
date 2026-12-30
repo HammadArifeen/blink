@@ -71,10 +71,10 @@ const LESSON_SNAP = 3.1
 /** Long enough for steered runners to stroll off after they get away. */
 const AFTER = 2
 
-const panOf = (p: Pt) => (p.x / WORLD.w) * 1.6 - 0.8
-
 /** Runs one match. It knows nothing about the screen; the renderer reads it. */
 export class Match implements Scene {
+  /** The screen shows the map turned, so the squad runs up it. */
+  upright = false
   readonly seed: number
   plan: RoundPlan
   phase: Phase
@@ -175,7 +175,7 @@ export class Match implements Scene {
       return
     }
     this.aim = { at: this.clamp(p), held: 0 }
-    sound.chargeStart(panOf(this.aim.at))
+    sound.chargeStart(this.pan(this.aim.at))
   }
 
   drag(p: Pt) {
@@ -189,10 +189,16 @@ export class Match implements Scene {
   }
 
   /** Keyboard play: move the cursor, and the trap being held with it. */
-  steer(dx: number, dy: number) {
+  steer(right: number, down: number) {
+    const [dx, dy] = this.upright ? [-down, right] : [right, down]
     const from = this.cursor ?? this.aim?.at ?? { x: WORLD.w / 2, y: WORLD.h / 2 }
     this.cursor = this.clamp({ x: from.x + dx, y: from.y + dy })
     if (this.aim) this.aim.at = this.cursor
+  }
+
+  /** Sounds come from where things are on the screen. */
+  private pan(p: Pt) {
+    return (this.upright ? p.y / WORLD.h : p.x / WORLD.w) * 1.6 - 0.8
   }
 
   release() {
@@ -208,7 +214,7 @@ export class Match implements Scene {
     }
     this.traps.push(trap)
     this.landed.push(this.age)
-    sound.set(trap.mult, panOf(trap))
+    sound.set(trap.mult, this.pan(trap))
     this.emit()
   }
 
@@ -297,7 +303,7 @@ export class Match implements Scene {
     const ping = p.pings[this.nextPing]
     if (ping && this.clock >= ping.t) {
       this.nextPing++
-      sound.step(panOf(ping))
+      sound.step(this.pan(ping))
     }
     if (this.t >= this.nextBeat) {
       const urgency = this.t / p.dark
@@ -337,7 +343,7 @@ export class Match implements Scene {
     const r = this.result!
     while (this.popped < r.catches.length && this.t >= 0.12 + this.popped * 0.13) {
       const k = r.catches[this.popped]
-      sound.caught(this.popped, this.plan.runners[k.runner].captain, panOf(k))
+      sound.caught(this.popped, this.plan.runners[k.runner].captain, this.pan(k))
       this.popped++
     }
     if (this.t < (this.plan.coach ? LESSON_SNAP : SNAP)) return
@@ -381,7 +387,7 @@ export class Match implements Scene {
         sound.escaped()
         sound.motif(this.squad.motif, 'gloat')
       }
-      if (r.near.length) sound.near(panOf(this.traps[0]))
+      if (r.near.length) sound.near(this.pan(this.traps[0]))
     }
     this.emit()
   }

@@ -1,6 +1,6 @@
 import { drawBuddy, drawEyes, lids } from './buddy.ts'
 import type { GameMap, Pt } from './maps.ts'
-import { WORLD, wayOf } from './maps.ts'
+import { WORLD, sizeOf } from './maps.ts'
 import type { Scene } from './scene.ts'
 import type { RoundPlan, Runner, Trap } from './sim.ts'
 import { TRAP, runnerAt, trapAfterHold } from './sim.ts'
@@ -8,6 +8,7 @@ import type { Lean, Theme } from './sky.ts'
 import { DARK, LIT, drawParty, drawSky, picture } from './sky.ts'
 import type { Squad } from './squads.ts'
 import type { Herd } from './steer.ts'
+import { turnPlan, turnScene } from './upright.ts'
 
 const INK = '#06202f'
 const BLUE = '#00aeef'
@@ -25,12 +26,12 @@ export type View = { scale: number; dx: number; dy: number }
 /** Room around the map, so traps near the edge are never cut off. */
 const PAD = 44
 
-export function fit(slot: Box): View {
-  const scale = Math.max(0.01, Math.min(slot.w / (WORLD.w + PAD * 2), slot.h / (WORLD.h + PAD * 2)))
+export function fit(slot: Box, size = WORLD): View {
+  const scale = Math.max(0.01, Math.min(slot.w / (size.w + PAD * 2), slot.h / (size.h + PAD * 2)))
   return {
     scale,
-    dx: slot.x + (slot.w - WORLD.w * scale) / 2,
-    dy: slot.y + (slot.h - WORLD.h * scale) / 2,
+    dx: slot.x + (slot.w - size.w * scale) / 2,
+    dy: slot.y + (slot.h - size.h * scale) / 2,
   }
 }
 
@@ -46,12 +47,17 @@ const EDGE = 52
 
 /** `age` keeps the map alive. `built` from 0 to 1 rolls the lanes out from where the squad starts. */
 export function drawMap(c: CanvasRenderingContext2D, map: GameMap, theme: Theme, age = 0, built = 1) {
-  const way = wayOf(map)
+  const size = sizeOf(map)
+  const { s0, g0 } = map.nodes
+  // One step the way the squad runs.
+  const ux = map.upright ? 0 : Math.sign(g0.x - s0.x)
+  const uy = map.upright ? Math.sign(g0.y - s0.y) : 0
   c.save()
   if (built < 1) {
-    const reach = (WORLD.w + 200) * built
+    // The window slides in from behind the squad.
+    const hide = 1 - built
     c.beginPath()
-    c.rect(way > 0 ? -100 : WORLD.w + 100 - reach, -200, reach, WORLD.h + 400)
+    c.rect(-100 - ux * hide * (size.w + 200), -100 - uy * hide * (size.h + 200), size.w + 200, size.h + 200)
     c.clip()
   }
   // Lanes keep their shape all round, so each layer is drawn once, in whole screen pixels to stay sharp.
@@ -61,8 +67,8 @@ export function drawMap(c: CanvasRenderingContext2D, map: GameMap, theme: Theme,
     const x = at.e - EDGE * k
     const y = at.f + (drop - EDGE) * k
     const sub = name === 'shade' ? 0 : y - Math.floor(y)
-    const key = `${name} ${map.id} ${way} ${theme.floor} ${k.toFixed(4)} ${(x - Math.floor(x)).toFixed(2)} ${sub.toFixed(2)}`
-    const el = picture(key, (WORLD.w + EDGE * 2) * k + 2, (WORLD.h + EDGE * 2) * k + 2, (p) => {
+    const key = `${name} ${map.id} ${ux} ${uy} ${theme.floor} ${k.toFixed(4)} ${(x - Math.floor(x)).toFixed(2)} ${sub.toFixed(2)}`
+    const el = picture(key, (size.w + EDGE * 2) * k + 2, (size.h + EDGE * 2) * k + 2, (p) => {
       p.setTransform(k, 0, 0, k, x - Math.floor(x) + EDGE * k, sub + EDGE * k)
       p.lineCap = 'round'
       p.lineJoin = 'round'
@@ -103,9 +109,9 @@ export function drawMap(c: CanvasRenderingContext2D, map: GameMap, theme: Theme,
       const x = a.x + (b.x - a.x) * f
       const y = a.y + (b.y - a.y) * f
       c.beginPath()
-      c.moveTo(x - 7 * way, y - 13)
-      c.lineTo(x + 6 * way, y)
-      c.lineTo(x - 7 * way, y + 13)
+      c.moveTo(x - 7 * ux + 13 * uy, y - 7 * uy - 13 * ux)
+      c.lineTo(x + 6 * ux, y + 6 * uy)
+      c.lineTo(x - 7 * ux - 13 * uy, y - 7 * uy + 13 * ux)
       c.strokeStyle = theme.mark
       c.stroke()
       if (theme.glow === theme.mark) return
@@ -215,12 +221,12 @@ function landings(at: Pt[]): Pt[] {
 }
 
 /** Where each trap's multiplier goes: above it, or the next free place when another number is there. */
-function labelSpots(traps: Trap[]): Pt[] {
+function labelSpots(traps: Trap[], height: number): Pt[] {
   const taken: Pt[] = []
   for (const t of traps) {
     const above = t.y - t.r - 17
     const below = t.y + t.r + 18
-    const places = [above, below, above - 26, below + 26].filter((y) => y >= -34 && y <= WORLD.h + 34)
+    const places = [above, below, above - 26, below + 26].filter((y) => y >= -34 && y <= height + 34)
     const free = places.find((y) => taken.every((p) => Math.abs(p.x - t.x) > 46 || Math.abs(p.y - y) > 24))
     taken.push({ x: t.x, y: free ?? places[0] })
   }
@@ -278,10 +284,14 @@ export class Renderer {
   private lean: Lean = { x: 0, y: 0 }
   goal: Lean = { x: 0, y: 0 }
 
-  draw(c: CanvasRenderingContext2D, m: Scene, w: number, h: number, slot: Box, dpr: number, dt: number, calm: boolean) {
+  /** Touch players cannot see what is under their finger. */
+  finger = false
+
+  draw(c: CanvasRenderingContext2D, scene: Scene, w: number, h: number, slot: Box, dpr: number, dt: number, calm: boolean, upright = false) {
+    const m = upright ? turnScene(scene) : scene
     const speed = calm ? 2.5 : m.lit ? 3.6 : 5.5
     this.open = clamp01(this.open + (m.lit ? dt : -dt) * speed)
-    const v = fit(slot)
+    const v = fit(slot, sizeOf(m.plan.map))
     const world = () => c.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.dx, dpr * v.dy)
     const screen = () => c.setTransform(dpr, 0, 0, dpr, 0, 0)
     const age = calm ? 0 : m.age
@@ -318,6 +328,42 @@ export class Renderer {
     }
     world()
     if (m.phase === 'snap') this.payouts(c, m)
+    if (this.finger && m.aim) {
+      const { at, held } = m.aim
+      screen()
+      this.loupe(c, { x: v.dx + at.x * v.scale, y: v.dy + at.y * v.scale }, trapAfterHold(at, held).mult, w)
+    }
+  }
+
+  /** Shows the spot under the finger, enlarged, just above it. */
+  private loupe(c: CanvasRenderingContext2D, at: Pt, mult: number, w: number) {
+    const r = 56
+    const zoom = 1.25
+    const x = Math.min(w - r - 8, Math.max(r + 8, at.x))
+    const y = Math.max(r + 8, at.y - 112)
+    const k = c.canvas.width / w
+    const half = r / zoom
+    c.save()
+    circle(c, { x, y }, r)
+    c.fillStyle = DARK.edge
+    c.fill()
+    c.clip()
+    c.drawImage(c.canvas, (at.x - half) * k, (at.y - half) * k, half * 2 * k, half * 2 * k, x - r, y - r, r * 2, r * 2)
+    c.restore()
+    circle(c, { x, y }, r)
+    c.lineWidth = 3
+    c.strokeStyle = '#e4f5fc'
+    c.stroke()
+    // The trap's own number is too small to read here.
+    const tag = { x: x + r * 0.74 * (x > w - r - 24 ? -1 : 1), y: y - r * 0.74 }
+    circle(c, tag, 17)
+    c.fillStyle = '#ffd666'
+    c.fill()
+    c.fillStyle = INK
+    c.font = `850 16px ${FONT}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(`×${mult}`, tag.x, tag.y + 1)
   }
 
   /** The edge of the eyelid, thick while it moves. */
@@ -360,7 +406,9 @@ export class Renderer {
       c.lineWidth = 1.5
       c.strokeStyle = 'rgb(143 220 255 / 0.28)'
       c.stroke()
-      drawTrap(c, t, DARK, 1, labelSpots([...m.traps, t])[m.traps.length])
+      // The magnifier says it instead.
+      const label = this.finger ? null : labelSpots([...m.traps, t], sizeOf(m.plan.map).h)[m.traps.length]
+      drawTrap(c, t, DARK, 1, label)
     }
     this.cursor(c, m, '#8fdcff')
     if (!(m.plan.coach?.wait && !m.traps.length)) this.timer(c, m)
@@ -458,7 +506,7 @@ export class Renderer {
   }
 
   private traps(c: CanvasRenderingContext2D, m: Scene, theme: Theme) {
-    const spots = labelSpots(m.traps)
+    const spots = labelSpots(m.traps, sizeOf(m.plan.map).h)
     m.traps.forEach((t, i) => {
       const born = clamp01((m.age - m.landed[i]) / 0.24)
       let scale = 0.8 + 0.2 * spring(born)
@@ -496,6 +544,7 @@ export class Renderer {
 
   private payouts(c: CanvasRenderingContext2D, m: Scene) {
     const taken: Pt[] = []
+    const { h } = sizeOf(m.plan.map)
     m.traps.forEach((trap, i) => {
       let total = 0
       let since = 0
@@ -506,7 +555,7 @@ export class Renderer {
         since = f
       })
       if (!total) return
-      const below = trap.y + trap.r + 30 <= WORLD.h + 22
+      const below = trap.y + trap.r + 30 <= h + 22
       let y = below ? trap.y + trap.r + 30 : trap.y - trap.r - 34
       // Overlapping traps stack their numbers instead of printing over each other.
       while (taken.some((p) => Math.abs(p.x - trap.x) < 130 && Math.abs(p.y - y) < 40)) y += below ? 42 : -42
@@ -517,13 +566,16 @@ export class Renderer {
 
   private timer(c: CanvasRenderingContext2D, m: Scene) {
     const left = clamp01(1 - m.t / m.plan.dark)
+    const { w, h } = sizeOf(m.plan.map)
+    const x = w / 2
+    const y = h + 34
     c.lineCap = 'round'
     c.lineWidth = 9
     const bar = (half: number, color: string) => {
       c.strokeStyle = color
       c.beginPath()
-      c.moveTo(500 - half, 634)
-      c.lineTo(500 + half, 634)
+      c.moveTo(x - half, y)
+      c.lineTo(x + half, y)
       c.stroke()
     }
     const { commit, glimpse, dark } = m.plan
@@ -535,9 +587,9 @@ export class Renderer {
     c.lineWidth = 4
     c.strokeStyle = '#ffd666'
     c.beginPath()
-    for (const x of [500 - 210 * late, 500 + 210 * late]) {
-      c.moveTo(x, 624)
-      c.lineTo(x, 644)
+    for (const at of [x - 210 * late, x + 210 * late]) {
+      c.moveTo(at, y - 10)
+      c.lineTo(at, y + 10)
     }
     c.stroke()
   }
@@ -555,8 +607,9 @@ export function drawTryout(c: CanvasRenderingContext2D, squad: Squad, herd: Herd
 }
 
 /** One finished round on a loop, for the results screen. */
-export function drawReplay(c: CanvasRenderingContext2D, squad: Squad, plan: RoundPlan, w: number, h: number, dpr: number, time: number) {
-  const v = fit({ x: 0, y: 0, w, h })
+export function drawReplay(c: CanvasRenderingContext2D, squad: Squad, round: RoundPlan, w: number, h: number, dpr: number, time: number, upright = false) {
+  const plan = upright ? turnPlan(round) : round
+  const v = fit({ x: 0, y: 0, w, h }, sizeOf(plan.map))
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.clearRect(0, 0, w, h)
   c.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.dx, dpr * v.dy)

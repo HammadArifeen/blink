@@ -3,7 +3,10 @@ import { sender } from '../game/live.ts'
 import type { Hud, Match } from '../game/match.ts'
 import { Renderer, fit, toWorld } from '../game/render.ts'
 import { sound } from '../game/sound.ts'
+import { sizeOf } from '../game/maps.ts'
+import { unturn } from '../game/upright.ts'
 import { area, fitCanvas } from './canvas.ts'
+import { upright } from './upright.ts'
 
 export type Keys = { step: (dt: number) => void; stop: () => void }
 
@@ -20,6 +23,7 @@ export function useStage(make: () => Match, options: Options) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const slot = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLElement>(null)
+  const finger = useRef(false)
   const [match] = useState(make)
   const [{ keys: listenTo, drive }] = useState(options)
   const [hud, setHud] = useState<Hud>(match.hud)
@@ -51,7 +55,10 @@ export function useStage(make: () => Match, options: Options) {
       // The last step of a match can unmount this screen mid-frame.
       if (!slot.current || !root.current) return
       const { w, h, dpr } = fitCanvas(el)
-      renderer.draw(ctx, match, w, h, area(slot.current), dpr, dt, calm)
+      // A steered squad moves by keys that mean left and right, so duels stay level.
+      match.upright = upright.matches && !match.hud.duel
+      renderer.finger = finger.current
+      renderer.draw(ctx, match, w, h, area(slot.current), dpr, dt, calm, match.upright)
       // Text changes colour with the eyelid, so it always contrasts with what is behind it.
       root.current.dataset.lit = String(renderer.open > 0.55)
     }
@@ -79,16 +86,23 @@ export function useStage(make: () => Match, options: Options) {
     }
   }, [match, drive, listenTo])
 
-  const at = (e: React.PointerEvent) => toWorld(fit(area(slot.current!)), e.clientX, e.clientY)
+  const at = (e: React.PointerEvent) => {
+    const size = sizeOf({ ...match.plan.map, upright: match.upright })
+    const p = toWorld(fit(area(slot.current!), size), e.clientX, e.clientY)
+    return match.upright ? unturn(p) : p
+  }
   const pointer = {
     onPointerDown: (e: React.PointerEvent) => {
+      // A second finger must not drag the first one's trap away.
+      if (!e.isPrimary) return
+      finger.current = e.pointerType === 'touch'
       match.point(at(e))
       e.currentTarget.setPointerCapture(e.pointerId)
       match.press(at(e))
     },
-    onPointerMove: (e: React.PointerEvent) => match.point(at(e)),
-    onPointerUp: () => match.release(),
-    onPointerCancel: () => match.cancel(),
+    onPointerMove: (e: React.PointerEvent) => e.isPrimary && match.point(at(e)),
+    onPointerUp: (e: React.PointerEvent) => e.isPrimary && match.release(),
+    onPointerCancel: (e: React.PointerEvent) => e.isPrimary && match.cancel(),
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   }
   return { match, hud, canvas, slot, root, pointer }

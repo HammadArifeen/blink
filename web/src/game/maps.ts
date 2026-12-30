@@ -11,7 +11,11 @@ export type GameMap = {
   name: string
   nodes: Record<NodeId, Pt>
   edges: [NodeId, NodeId][]
+  /** Turned to run up the screen. */
+  upright?: boolean
 }
+
+export const sizeOf = (map: GameMap) => (map.upright ? { w: WORLD.h, h: WORLD.w } : WORLD)
 
 const LANE_EDGES: [NodeId, NodeId][] = ([0, 1, 2] as Lane[]).flatMap((i) => [
   [`s${i}`, `e${i}`] as [NodeId, NodeId],
