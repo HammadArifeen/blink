@@ -75,6 +75,23 @@ export function bridgeAt(map: GameMap, p: Pt): { shut: Shut; ok: boolean } | nul
   return best && { shut: best.shut, ok: best.ok }
 }
 
+/** The nearest place on a bridge, where a footstep could be. */
+export function onBridge(map: GameMap, p: Pt): Pt {
+  let best = { x: p.x, y: p.y }
+  let off = Infinity
+  for (const [a, b] of map.edges) {
+    const q = map.nodes[a]
+    const ex = map.nodes[b].x - q.x
+    const ey = map.nodes[b].y - q.y
+    const f = Math.min(1, Math.max(0, ((p.x - q.x) * ex + (p.y - q.y) * ey) / (ex * ex + ey * ey)))
+    const at = { x: q.x + ex * f, y: q.y + ey * f }
+    if (gap(p, at) >= off) continue
+    off = gap(p, at)
+    best = at
+  }
+  return best
+}
+
 /** Which way the shut bridge runs, as one step along it. */
 export function along(map: GameMap, { a, b }: { a: NodeId; b: NodeId }): Pt {
   const p = map.nodes[a]

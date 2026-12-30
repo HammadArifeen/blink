@@ -1,7 +1,7 @@
 import type { Hud } from '../game/match.ts'
 
 /** What the player has left this round. A used tool fades, and one that has not arrived yet is not shown. */
-export function Kit({ hud, blank = false, note }: { hud: Hud; blank?: boolean; note?: string }) {
+export function Kit({ hud, blank = false, note }: { hud: Pick<Hud, 'trapsLeft' | 'trapsMax' | 'gate' | 'flare'>; blank?: boolean; note?: string }) {
   const { trapsLeft, trapsMax, gate, flare } = hud
   return (
     <div className={`ammo${blank ? ' blank' : ''}`}>

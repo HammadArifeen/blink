@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { wayOf } from '../game/maps.ts'
 import type { DuelHud, Hud, Player } from '../game/match.ts'
 import { Match, hunterIn } from '../game/match.ts'
 import { HALF, RUNNERS } from '../game/sim.ts'
 import type { Squad } from '../game/squads.ts'
-import { SQUADS } from '../game/squads.ts'
 import { Tryout } from '../game/steer.ts'
+import type { Host, Phones } from '../net/host.ts'
+import { changeSquad } from '../net/wire.ts'
 import { Buddy } from './Buddy.tsx'
 import { Kit } from './Kit.tsx'
+import { Lobby } from './Lobby.tsx'
+import { Qr } from './Qr.tsx'
 import { Notes } from './Notes.tsx'
 import { Ready } from './Ready.tsx'
 import { Tally } from './Tally.tsx'
@@ -17,16 +20,34 @@ import { useStage } from './stage.ts'
 type Props = {
   squads: [Squad, Squad]
   seed: number
+  /** Runs the duel from two phones instead of this keyboard and mouse. */
+  host?: Host
+  /** Players traded places after the last match, but phones keep their seats. */
+  flipped?: boolean
+  onKeyboard: () => void
+  /** Missing when phones cannot join. */
+  onPhones?: () => void
   onDone: (match: Match) => void
   onLeave: () => void
 }
 
 /** If the players walk away between halves, the next person should find the menu. */
 const IDLE_MS = 45_000
+/** Finding a phone and scanning takes longer. */
+const PHONES_IDLE_MS = 120_000
+/** How long a match waits for a phone that dropped out. */
+const WAIT_S = 25
 
-function headline(hud: Hud, duel: DuelHud): [string, string] {
+const NO_PHONES: Phones = { code: '', url: '', here: [true, true], lost: false, soon: false }
+const noWatch = () => () => {}
+
+function headline(hud: Hud, duel: DuelHud, phones: Phones): [string, string] {
   const runner = duel.squads[duel.runner].name
   const hunter = duel.squads[duel.hunter].name
+  if (phones.lost) return ['Hold on', 'Reconnecting to the phones.']
+  const gone = phones.here.indexOf(false)
+  if (gone >= 0) return ['Hold on', `Waiting for ${duel.squads[gone].name}’s phone. Scan to get back in.`]
+  if (phones.soon) return ['Here we go', 'Everybody’s back.']
   switch (hud.phase) {
     case 'card':
       return [hud.round % HALF === HALF - 1 ? 'Last one' : `Round ${(hud.round % HALF) + 1}`, `${hunter} hunts ${runner}`]
@@ -79,11 +100,15 @@ export function DuelPips({ wins, round, squads }: { wins: boolean[]; round: numb
   )
 }
 
-export function Versus({ squads, seed, onDone, onLeave }: Props) {
+export function Versus({ squads, seed, host, flipped = false, onKeyboard, onPhones, onDone, onLeave }: Props) {
   const [tryout] = useState(() => new Tryout(new Match(squads[0], seed, { rival: squads[1] }).plan.map))
   const { match, hud, canvas, slot, root, pointer } = useStage(() => new Match(squads[0], seed, { rival: squads[1] }), {
     onDone,
-    keys: (m) =>
+    pace: host && ((m, dt) => {
+      host.step(dt)
+      return m.phase === 'ready' || host.running ? dt : 0
+    }),
+    keys: host ? null : (m) =>
       runnerKeys({
         lane: (way) => {
           if (m.phase === 'ready') tryout.lane(way)
@@ -104,13 +129,30 @@ export function Versus({ squads, seed, onDone, onLeave }: Props) {
   })
   const duel = hud.duel!
   const waiting = hud.phase === 'ready'
+  const phones = useSyncExternalStore(host?.watch ?? noWatch, () => host?.phones ?? NO_PHONES)
+
+  useEffect(() => host?.play(match, flipped), [host, match, flipped])
+
+  // A match cannot wait for ever for a phone that went home.
+  const stuck = !!host && !waiting && (phones.lost || !phones.here[0] || !phones.here[1])
+  useEffect(() => {
+    if (!stuck) return
+    const timer = setTimeout(onLeave, WAIT_S * 1000)
+    return () => clearTimeout(timer)
+  }, [stuck, onLeave])
 
   useEffect(() => {
     if (!waiting) return
     let timer = 0
+    const idle = () => {
+      // Players on phones do not touch this screen.
+      const left = host ? PHONES_IDLE_MS - (performance.now() - host.active) : 0
+      if (left > 0) timer = window.setTimeout(idle, left)
+      else onLeave()
+    }
     const wake = () => {
       clearTimeout(timer)
-      timer = window.setTimeout(onLeave, IDLE_MS)
+      timer = window.setTimeout(idle, IDLE_MS)
     }
     wake()
     const events = ['pointerdown', 'pointermove', 'keydown'] as const
@@ -119,37 +161,38 @@ export function Versus({ squads, seed, onDone, onLeave }: Props) {
       clearTimeout(timer)
       events.forEach((e) => removeEventListener(e, wake))
     }
-  }, [waiting, onLeave])
-
-  /** The next squad along that the other player is not using. */
-  const change = (who: Player) => {
-    // Straight from the match, so a double click cannot land both on one squad.
-    const { squads } = match.hud.duel!
-    const other = squads[who === 0 ? 1 : 0]
-    const free = SQUADS.filter((s) => s.id !== other.id)
-    const at = free.findIndex((s) => s.id === squads[who].id)
-    match.choose(who, free[(at + 1) % free.length])
-  }
+  }, [waiting, onLeave, host])
 
   const first = duel.hunter === 1 ? 0 : HALF
-  const [big, small] = headline(hud, duel)
+  const [big, small] = headline(hud, duel, phones)
   return (
     <main ref={root} className={`play versus${waiting ? ' waiting' : ''}`}>
-      <canvas ref={canvas} className="field" aria-label="Map" {...pointer} />
+      <canvas ref={canvas} className="field" aria-label="Map" {...(host ? {} : pointer)} />
       <header className="bar">
         <Side duel={duel} who={0} />
         <DuelPips wins={hud.log.map((r) => r.won)} round={hud.round} squads={duel.squads} />
         <Side duel={duel} who={1} />
       </header>
       {waiting ? (
-        <Ready match={match} duel={duel} round={hud.round} tryout={tryout} onSwitch={change} />
+        host ? (
+          <Lobby duel={duel} round={hud.round} phones={phones} onKeyboard={onKeyboard} />
+        ) : (
+          <Ready match={match} duel={duel} round={hud.round} tryout={tryout} onSwitch={(who) => changeSquad(match, who)} onPhones={onPhones} />
+        )
       ) : (
         <div className="call" aria-live="polite">
           <h2 key={`${hud.round}${hud.phase}${big}`}>{big}</h2>
           <p>{small}</p>
         </div>
       )}
-      <div ref={slot} className="slot" />
+      <div ref={slot} className="slot">
+        {host && !waiting && !phones.lost && !(phones.here[0] && phones.here[1]) && (
+          <div className="rejoin">
+            <Qr text={phones.url} />
+            <strong className="code">{phones.code}</strong>
+          </div>
+        )}
+      </div>
       {!waiting && (
         <Notes
           plans={match.plans.slice(first, hud.round)}
@@ -160,7 +203,7 @@ export function Versus({ squads, seed, onDone, onLeave }: Props) {
       )}
       <footer className="tray">
         <Kit hud={hud} blank={waiting} />
-        {!waiting && <span className="keys">Arrow keys or WASD to steer, Space to stop</span>}
+        {!waiting && !host && <span className="keys">Arrow keys or WASD to steer, Space to stop</span>}
         <button className="quiet" onClick={onLeave}>
           Quit duel
         </button>

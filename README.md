@@ -15,7 +15,7 @@ Made for the Event Mini Game category of the Cloud9 x JetBrains Sky's the Limit 
 - **Quick.** A match takes about 70 seconds. First-time players get a short hands-on practice, which they can skip.
 - **Fun to watch.** A second screen shows the crowd where the squad is in the dark. The player can't see it.
 - **Runs itself.** It plays a demo when nobody is there, resets between players and needs no internet connection once loaded.
-- **Two can play.** In *Duel in the dark*, one person steers a squad that neither player can see, and the other hunts it. After three rounds they swap.
+- **Two can play.** In *Duel in the dark*, one person steers a squad that neither player can see, and the other hunts it. After three rounds they swap. Their phones can be the controllers, so the runner sees the squad and nobody else does.
 - **Keeps growing.** Players build their own squads for the next person to read, and the scoreboard counts who they fooled.
 
 ![The crowd's screen: they can see the squad, the player cannot](docs/crowd.jpg)
@@ -31,6 +31,8 @@ npm run dev
 ```
 
 In WebStorm, open this folder and run **Play Blink**. **Check everything** runs the tests, lint and build together. Both are in [`.run`](.run).
+
+To play a duel with two phones on the same Wi-Fi, run **Play Blink with phones** in WebStorm, or `npm run booth`. Then choose **Two players** and scan the code.
 
 For the second screen, choose **Open the scoreboard screen** on the menu and drag that window to another monitor.
 

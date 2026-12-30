@@ -1,0 +1,16 @@
+# The online relay for phones. Publish it with: npx wrangler deploy --config relay/wrangler.toml
+name = "blink-relay"
+main = "worker.ts"
+compatibility_date = "2026-10-01"
+
+[vars]
+# Only these websites may connect.
+PAGES = "https://hammadarifeen.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomObject"]

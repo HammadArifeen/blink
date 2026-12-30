@@ -14,6 +14,8 @@ type Props = {
   squad: Squad
   known: ReadonlySet<string>
   made: Made[]
+  /** Phones can join a duel, so it needs no keyboard. */
+  phones: boolean
   onPick: (s: Squad) => void
   onPlay: () => void
   onDuel: (e: Entry) => void
@@ -53,7 +55,7 @@ function Tile({ squad, note, beat, on, onPick }: TileProps) {
   )
 }
 
-export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, onVersus, onMake, onFresh }: Props) {
+export function Select({ squad, known, made, phones, onPick, onPlay, onDuel, onLesson, onVersus, onMake, onFresh }: Props) {
   const [shelf, setShelf] = useState<'ours' | 'made'>(squad.made ? 'made' : 'ours')
   const record = made.find((m) => m.id === squad.id)
   return (
@@ -73,7 +75,7 @@ export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, o
           <button className="go" onClick={onPlay} autoFocus>
             Play {squad.name}
           </button>
-          <button className="second versus-link" onClick={onVersus}>
+          <button className={`second versus-link${phones ? ' by-phone' : ''}`} onClick={onVersus}>
             Two players
           </button>
           <button className="quiet" onClick={onLesson}>
@@ -85,7 +87,13 @@ export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, o
             </button>
           )}
         </div>
-        <p className="needs-keys">Playing against a friend? <b>Two players</b> needs a computer with a keyboard and mouse.</p>
+        {phones ? (
+          <p className="needs-keys by-phone">
+            Playing against a friend? Press <b>Two players</b> on a bigger screen, then <a href="?join">join it from here</a>.
+          </p>
+        ) : (
+          <p className="needs-keys">Playing against a friend? <b>Two players</b> needs a computer with a keyboard and mouse.</p>
+        )}
         <Board title={`Best against ${squad.name}`} entries={topScores(squad.id).slice(0, 3)} onDuel={onDuel} />
       </section>
       <section aria-label="Choose a squad">

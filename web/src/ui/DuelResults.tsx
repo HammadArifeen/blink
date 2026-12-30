@@ -4,15 +4,16 @@ import { hunterIn, winnerOf } from '../game/match.ts'
 import { HALF, RUNNERS } from '../game/sim.ts'
 import { sound } from '../game/sound.ts'
 import { tellOf } from '../game/steer.ts'
+import type { Host } from '../net/host.ts'
 import { Buddy } from './Buddy.tsx'
 import { Replay } from './Replay.tsx'
 import { Tally } from './Tally.tsx'
 
-type Props = { match: Match; onRematch: () => void; onHome: () => void }
+type Props = { match: Match; host?: Host; onRematch: () => void; onHome: () => void }
 
 const PLAYERS: Player[] = [0, 1]
 
-export function DuelResults({ match, onRematch, onHome }: Props) {
+export function DuelResults({ match, host, onRematch, onHome }: Props) {
   const { log } = match.hud
   const { squads, scores } = match.hud.duel!
   const tie = scores[0] === scores[1]
@@ -27,6 +28,13 @@ export function DuelResults({ match, onRematch, onHome }: Props) {
     const t = setTimeout(() => sound.victory(), 150)
     return () => clearTimeout(t)
   }, [])
+
+  // Either phone can start the next one.
+  useEffect(() => {
+    if (!host) return
+    host.show()
+    return host.again(onRematch)
+  }, [host, onRematch])
 
   return (
     <main className="results duel-results">

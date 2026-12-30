@@ -31,7 +31,26 @@ Small maps of earlier rounds stay on screen, so players can look for the pattern
 
 Saved scores keep the whole run. Press **Duel** beside a score to face the same match, with that player's traps shown after each round.
 
-**Two players** starts *Duel in the dark*. One person steers the squad with the keyboard and the other sets traps with the mouse. They swap after three rounds. It needs both a keyboard and a mouse, and duel scores don't go on the scoreboard.
+**Two players** starts *Duel in the dark*. One person steers the squad with the keyboard and the other sets traps with the mouse. They swap after three rounds. Duel scores don't go on the scoreboard.
+
+### Duel with phones
+
+When phones can connect, **Two players** shows a QR code instead. Each player scans it, or opens the address and types the four letters. The shared screen stays dark and each phone becomes a secret controller:
+
+- **The runner's phone** shows their squad in the dark, with buttons to steer. Once a round, they can tap the map to fake a footstep.
+- **The hunter's phone** shows the dark map. The gestures are the same as on your own: hold, swipe and tap.
+
+If a phone drops out, the round waits and the code comes back on screen. Scanning again, or just reopening the page, returns the player to their seat. After 25 seconds without them, the game goes back to the menu. **Use a keyboard and mouse instead** is always there as a backup.
+
+Phones can connect in two ways:
+
+- **On the same Wi-Fi, with no internet.** Run `npm run booth`, or **Play Blink with phones** in WebStorm. This computer connects the phones itself. Windows may ask whether Node.js may use the network: allow it on private networks. Some public Wi-Fi keeps devices apart, so bring your own router or a phone's hotspot to an event.
+- **From the website.** This needs the small online relay in `relay/worker.ts`, on a free Cloudflare account:
+  1. Set `PAGES` in `relay/wrangler.toml` to the website that hosts the game.
+  2. Run `npx wrangler deploy --config relay/wrangler.toml` in `web`, and sign in when asked.
+  3. In the GitHub repository's settings, add an Actions variable called `VITE_RELAY` with the relay's address, starting with `wss://`. Then run the publish workflow again.
+
+Without either, the game doesn't mention phones. The relay only passes messages between one shared screen and two phones. It stores nothing and asks for no names.
 
 On your own, you can play with a mouse, a touch screen or a keyboard: arrow keys or WASD to aim, hold Space or Enter to trap, tap it for a flare, and G to shut the bridge under the cursor. On a phone held upright, the map turns so the squad runs up the screen, and a magnifier shows what your finger covers.
 
@@ -66,6 +85,10 @@ While somebody plays, that screen becomes a live view for the crowd, who can see
 | `src/game/live.ts` | Sends the match to the crowd's screen and rebuilds it there. |
 | `src/game/shapes.ts`, `buddy.ts` | The characters. |
 | `src/game/render.ts`, `sky.ts`, `sound.ts` | Drawing and sound. |
+| `src/game/hand.ts` | Reads the hunter's gestures on a phone. |
+| `src/net/room.ts` | The relay: one shared screen and two phones. The same code runs on Wi-Fi and online. |
+| `src/net/host.ts`, `wire.ts`, `link.ts` | Runs a duel from phones, and decides what each phone may know. |
+| `relay/` | The relay on this computer and on Cloudflare. |
 | `src/ui/` | Menu, match, results and scoreboard screens. |
 
 ## Check it

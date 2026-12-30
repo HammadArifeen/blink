@@ -167,9 +167,13 @@ a { color: inherit; }
 /* Touch screens. Steering a squad takes a keyboard. */
 .needs-keys { display: none; }
 @media (pointer: coarse) {
-  .versus-link { display: none; }
+  .versus-link:not(.by-phone) { display: none; }
   .needs-keys { display: block; margin-top: 1rem; color: var(--soft); line-height: 1.35; text-wrap: pretty; }
+  .needs-keys a { color: var(--deep); font-weight: 700; }
 }
+/* A tablet is big enough to be the shared screen when phones are the controllers. A phone is not. */
+@media (pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 699px) { .versus-link { display: none; } }
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 700px) { .needs-keys.by-phone { display: none; } }
 /* Held upright, the map and its notes turn to run up the screen. The same words are in ui/upright.ts. */
 @media (pointer: coarse) and (orientation: portrait) {
   .notes li { aspect-ratio: 62 / 123; width: min(11.5%, 80px); }
@@ -421,6 +425,98 @@ legend { font-weight: 750; padding: 0; margin-bottom: 0.5rem; }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 350px) { .play:not(.versus, .crowd) .notes h3 { display: none; } }
 @media (max-width: 520px) { .ammo, .ammo div { gap: 5px; } .ammo { column-gap: 9px; } .ammo i { width: 17px; height: 17px; border-width: 3px; } .ammo svg { width: 23px; } .play:not(.versus) .tray .quiet { font-size: 0.9rem; padding-inline: 0; } .mute.in-play { left: 57%; margin-left: -20px; width: 40px; } }
 @media (max-width: 520px) { .versus .side .buddy, .versus-bar .side .buddy { display: none; } .side { flex-wrap: wrap; gap: 0 0.4rem; } .side div, .side strong { flex: 0 0 100%; } .side.right strong { text-align: right; } .call { min-height: 6.2rem; } .crowd .who .buddy { display: none; } }
+/* A duel on phones: the join screen on the big screen */
+.play .lobby { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+.join { flex-direction: row; align-items: center; gap: clamp(14px, 2vw, 36px); }
+.join > div { min-width: 0; }
+.role svg.qr { flex: none; width: min(46%, 48vh, 24rem); border-radius: 12px; stroke: none; }
+.join p { margin-top: 0.4rem; overflow-wrap: anywhere; line-height: 1.35; }
+.code { display: block; margin-top: 0.5rem; font-size: clamp(2.2rem, 4.6vw, 5rem); font-weight: 900; font-stretch: 125%; line-height: 1; letter-spacing: 0.08em; color: #ffd666; }
+/* At half time the players already know each other. */
+.play .lobby.set { grid-template-columns: minmax(0, 1fr); }
+.set .seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* A phone dropped out in the middle of a round. */
+.rejoin { display: grid; justify-items: center; gap: min(1rem, 3cqh); padding: min(1.4rem, 4cqh); border-radius: 20px; background: rgb(6 24 36 / 0.94); color: #e4f5fc; }
+.rejoin .qr { width: min(60cqw, 62cqh, 22rem); border-radius: 12px; }
+.rejoin .code { margin: 0; font-size: min(4rem, 15cqh); }
+.mute.in-play.in-duel { left: 50%; margin-left: -20px; }
+.seats { justify-content: center; gap: 1rem; }
+.seats > div { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0 1rem; align-items: center; opacity: 0.55; transition: opacity 0.2s; }
+.seats > .here { opacity: 1; }
+.seats .buddy { grid-row: span 2; justify-self: center; }
+.seats h2 { align-self: end; }
+.seats p { align-self: start; color: #b7dcec; }
+.seats .quiet { align-self: start; padding: 0; text-align: left; }
+.ready-top .quiet { padding: 0; min-height: 34px; display: block; }
+
+/* Pages on a player's phone, before and after a match */
+.phone-page { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: clamp(0.7rem, 2vh, 1.2rem); padding: 16px clamp(16px, 5vw, 40px); background: var(--night); color: #e4f5fc; text-align: center; text-wrap: pretty; user-select: none; -webkit-user-select: none; }
+.phone-page h1 { font-size: clamp(1.8rem, min(10vw, 9vh), 4rem); }
+.phone-page > p { max-width: 26rem; font-size: 1.1rem; line-height: 1.35; }
+.phone-page .go { background: #ffd666; color: var(--ink); }
+.phone-page .go:hover { background: #ffe08c; }
+.phone-page .go[aria-pressed='true'] { background: var(--blue); }
+.phone-page .go:disabled { opacity: 0.45; }
+.phone-page form { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; }
+.phone-page input { width: 7.2ch; padding: 0.3em; border: 0; border-radius: 10px; background: #fff; color: var(--ink); font-size: 1.7rem; font-weight: 900; letter-spacing: 0.12em; text-align: center; }
+.end-score { font-weight: 900; font-size: 2.4rem !important; font-variant-numeric: tabular-nums; }
+.end-score small { font-size: 1.1rem; font-weight: 500; }
+.brief { justify-content: space-between; align-items: stretch; height: 100dvh; min-height: 0; overflow-y: auto; }
+.brief > * { flex: none; }
+.brief > p { max-width: none; font-size: 1rem; }
+.brief header { display: flex; align-items: center; gap: 0.8rem; text-align: left; }
+.brief header > div { flex: 1; min-width: 0; }
+.brief h1 { font-size: clamp(1.5rem, 7.4vw, 2.6rem); }
+.brief .tryout { flex: 1 1 0; min-height: 130px; height: auto; }
+.brief .go { width: 100%; white-space: normal; }
+.moves { list-style: none; padding: 0; display: grid; gap: 0.9rem; flex: 1; align-content: center; text-align: left; }
+.moves li { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 0.9rem; align-items: center; font-size: 1.1rem; line-height: 1.3; }
+.moves svg { width: 60px; fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; }
+.moves .small { fill: rgb(0 174 239 / 0.35); }
+.moves .rail { stroke: #24485e; stroke-width: 7; }
+.moves .late { stroke: #ffd666; }
+
+/* A phone during a match */
+.play.phone { grid-template-rows: auto auto minmax(0, 1fr) auto; padding: 10px clamp(14px, 4vw, 40px) calc(10px + env(safe-area-inset-bottom)); }
+.phone .bar { grid-template-columns: minmax(0, 1fr) auto; min-height: 40px; }
+.job { font-weight: 850; font-size: 1.15rem; }
+.tally { font-weight: 900; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.tally small { margin-left: 0.7rem; font-size: 0.85rem; font-weight: 500; }
+.phone .call { min-height: 4.7rem; }
+.phone .call h2 { font-size: clamp(1.2rem, min(6.8vw, 7vh), 2.6rem); }
+.phone.steering .tray { padding-top: 12px; }
+.phone .call p { font-size: 1rem; line-height: 1.25; }
+.pad { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; transition: opacity 0.15s; }
+.pad.off { opacity: 0.35; }
+.pad button { grid-column: span 2; display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: clamp(48px, 8.4vh, 72px); border-radius: 14px; background: #16405a; color: #e4f5fc; font-weight: 800; touch-action: none; }
+.pad button:nth-child(-n + 2) { grid-column: span 3; background: #006a94; }
+.pad button:active { background: #ffd666; color: var(--ink); }
+.pad svg { flex: none; width: 24px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .play.phone { grid-template: 'bar slot' auto 'call slot' minmax(0, 1fr) 'tray slot' auto / minmax(13rem, 36%) minmax(0, 1fr); column-gap: 16px; }
+  .phone .bar { grid-area: bar; }
+  .phone .call { grid-area: call; text-align: left; min-height: 0; }
+  .phone .slot { grid-area: slot; }
+  .phone .tray { grid-area: tray; }
+  .phone .ammo span { display: none; }
+  .phone .pad button { padding: 0; gap: 0.2rem; font-size: 0.95rem; }
+  .phone .pad svg { width: 19px; }
+  .play .lobby .qr { width: min(46%, 28vh); }
+  .brief { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: safe center; gap: 0.5rem 1.2rem; text-align: left; }
+  .brief header, .brief > .go { grid-column: 1 / -1; }
+  .brief .moves { grid-row: span 2; gap: 0.4rem; }
+  .brief .tryout { grid-row: span 2; height: 100%; min-height: 110px; }
+}
+@media (max-width: 820px) {
+  .play .lobby { grid-template-columns: minmax(0, 1fr); }
+  .role svg.qr { width: min(46%, 34vh, 16rem); }
+  .seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seats > div { grid-template-columns: 2.6rem minmax(0, 1fr); gap: 0 0.6rem; }
+  .seats .buddy { width: auto; height: 2.8rem; }
+  .seats h2 { font-size: 1.1rem; }
+  .seats .quiet { grid-column: 1 / -1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01s !important; }
 }

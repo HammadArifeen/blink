@@ -37,7 +37,7 @@ export type Runner = {
 }
 
 /** `by` says whose footstep it was, so it can move when they do. */
-export type Ping = Pt & { t: number; by?: { runner: number; dx: number; dy: number } }
+export type Ping = Pt & { t: number; by?: { runner: number; dx: number; dy: number }; /** Planted by the runner in a duel. */ fake?: true }
 
 /** A shut bridge. `knocks` are the moments somebody ran into it. */
 export type Gate = Pt & { a: NodeId; b: NodeId; t: number; knocks: number[] }

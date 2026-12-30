@@ -3,8 +3,8 @@ import { squadFrom } from './custom.ts'
 import type { Match, Player } from './match.ts'
 import type { Phase, Scene } from './scene.ts'
 import { clockAt, isLit } from './scene.ts'
-import type { Flare, LaneCount, RoundPlan, RoundResult, Trap } from './sim.ts'
-import { countLanes, planRound, scoreRound } from './sim.ts'
+import type { Flare, LaneCount, Ping, RoundPlan, RoundResult, Trap } from './sim.ts'
+import { FLARE, countLanes, planRound, scoreRound } from './sim.ts'
 import type { Squad } from './squads.ts'
 import type { Order } from './steer.ts'
 import { planDuel } from './steer.ts'
@@ -44,6 +44,9 @@ export type LiveDuel = {
   scores: [number, number]
   committed: boolean
   orders: Order[]
+  /** Footsteps and knocks so far. Sent, because a hunter's phone cannot work them out. */
+  heard: Ping[]
+  knocks: number[]
 }
 type Sent = { id: string; made?: Recipe }
 
@@ -86,8 +89,25 @@ export function liveOf(m: Match, id: string): Live {
           scores: duel.scores,
           committed: duel.committed,
           orders: m.plan.herd!.orders,
+          heard: m.plan.pings,
+          knocks: m.plan.herd!.knocks,
         }
       : undefined,
+  }
+}
+
+/** What the hunter's phone may know. Where the squad really is stays out of it, except in the light. */
+export function veil(live: Live): Live {
+  const { duel, flare, phase } = live
+  if (!duel || (phase !== 'glimpse' && phase !== 'dark')) return live
+  const since = flare ? planDuel(live.seed, live.round).glimpse + live.t - flare.t : Infinity
+  return {
+    ...live,
+    duel: {
+      ...duel,
+      orders: since < FLARE.seconds ? duel.orders : duel.orders.filter((o) => o.gate),
+      heard: duel.heard.map(({ t, x, y }) => ({ t, x, y })),
+    },
   }
 }
 
@@ -148,6 +168,10 @@ export class Mirror implements Scene {
     const herd = this.plan.herd
     const used = !live.gate !== !this.plan.gate || !live.flare !== !this.plan.flare
     if (newRound || used || (herd && herd.orders.length !== live.duel!.orders.length)) this.plan = this.planFor(live)
+    if (live.duel) {
+      this.plan.pings = live.duel.heard
+      if (this.plan.gate) this.plan.gate.knocks = live.duel.knocks
+    }
     // Our own clock runs on between messages. Only correct it when it has drifted.
     if (live.phase !== this.phase || Math.abs(live.t - this.t) > 0.25) this.t = live.t
     this.phase = live.phase

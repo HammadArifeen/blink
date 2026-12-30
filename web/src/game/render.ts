@@ -10,7 +10,7 @@ import type { Squad } from './squads.ts'
 import type { Herd } from './steer.ts'
 import type { Shut } from './tools.ts'
 import { along, swiped } from './tools.ts'
-import { turnPlan, turnScene } from './upright.ts'
+import { turnMap, turnPlan, turnRunner, turnScene } from './upright.ts'
 
 const INK = '#06202f'
 const BLUE = '#00aeef'
@@ -447,6 +447,7 @@ export class Renderer {
     if (this.crowd) {
       drawTrails(c, m.plan, m.squad.color, m.clock)
       this.runners(c, m)
+      this.fakes(c, m, m.clock)
     } else this.clues(c, m)
     drawShut(c, m.plan, m.clock, DARK)
     this.traps(c, m, DARK)
@@ -590,6 +591,16 @@ export class Renderer {
     if (shown) this.traps(c, m, LIT)
     if (!calm && m.phase !== 'snap') drawDust(c, m.plan, m.clock, LIT)
     this.runners(c, m)
+    if (shown) this.fakes(c, m, m.phase === 'snap' ? -1 : m.clock)
+  }
+
+  /** Footsteps the runner made up, for whoever may know. */
+  private fakes(c: CanvasRenderingContext2D, m: Scene, now: number) {
+    for (const p of m.plan.pings) {
+      if (!p.fake || now < p.t || now > p.t + 1.5) continue
+      drawEyes(c, m.squad.shape, p, 64, { x: 0, y: 0 }, 1)
+      pop(c, 'Fake', p.x, p.y - 34, 24, '#8a4a00')
+    }
   }
 
   /** Nearest last, so they overlap the right way. */
@@ -740,14 +751,16 @@ export class Renderer {
 }
 
 /** A steered squad with the lights on, for trying the keys. */
-export function drawTryout(c: CanvasRenderingContext2D, squad: Squad, herd: Herd, w: number, h: number, dpr: number, age: number) {
-  const v = fit({ x: 0, y: 0, w, h })
+export function drawTryout(c: CanvasRenderingContext2D, squad: Squad, herd: Herd, w: number, h: number, dpr: number, age: number, upright = false) {
+  const map = upright ? turnMap(herd.map) : herd.map
+  const runners = upright ? herd.runners.map(turnRunner) : herd.runners
+  const v = fit({ x: 0, y: 0, w, h }, sizeOf(map))
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.clearRect(0, 0, w, h)
   c.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.dx, dpr * v.dy)
-  drawMap(c, herd.map, LIT, age)
-  drawDust(c, herd, herd.time, LIT)
-  herd.runners.forEach((r, i) => drawRunner(c, squad, r, i, herd.time, age, 1.35))
+  drawMap(c, map, LIT, age)
+  drawDust(c, { runners }, herd.time, LIT)
+  runners.forEach((r, i) => drawRunner(c, squad, r, i, herd.time, age, 1.35))
 }
 
 /** One finished round on a loop, for the results screen. */

@@ -9,7 +9,7 @@ One person directed Blink, and an AI agent wrote the code. This page explains wh
 | **WebStorm 2026.3.2** | Opening and running the project, playing the game, and running the tests, lint and build together |
 | **Claude Code** | Writing the code, tests and documents, and suggesting features |
 
-Shared run configurations in [`.run`](.run) give WebStorm one button for each job. **Play Blink** starts the game. **Check everything** runs the tests, lint and build side by side.
+Shared run configurations in [`.run`](.run) give WebStorm one button for each job. **Play Blink** starts the game. **Play Blink with phones** also lets phones on the same Wi-Fi join. **Check everything** runs the tests, lint and build side by side.
 
 ## How we worked
 
@@ -28,6 +28,8 @@ Shared run configurations in [`.run`](.run) give WebStorm one button for each jo
 **A scoreboard that only worked when empty.** It looked fine in early checks. Filled with scores for every squad, it ran off the bottom of the screen, where nobody at a booth could scroll. We now test it full.
 
 **A runner who can always dodge.** In the two-player mode, a runner who sees a trap appear can simply turn around. So their keys lock shortly before the lights come on, and both players see that moment marked on the timer. To set the trap sizes, a scripted hunter played against random steering. Wide traps won 81% of rounds, and small ones worth three times as much won 50%.
+
+**Phones that must not know too much.** In a duel with phones, the hunter's phone could give the runner away if it received the squad's position, even without drawing it. So the shared screen removes that before sending, along with which footstep was faked. A test plays a whole duel from two simulated phones and checks every message the hunter gets.
 
 **One server at a time.** WebStorm's **Play Blink** button failed at first because the agent had left its own server running on the same project. The fix was to share the one that WebStorm starts.
 

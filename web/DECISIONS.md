@@ -32,6 +32,8 @@ The hackathon rules ask for the entrant's own ideas, so this file records them a
 - **Claude:** proposed two new moves, a gate (swipe) and a flare (tap), and a two-player mode on phones for later.
 - **Entrant:** approved building the new moves first.
 - **Claude:** built them. Chose one of each per round, the gate from round two and the flare from round three, squads knocking and turning back, the light making them bolt, a practice of five rounds, and slightly longer darkness. For the entrant to review.
+- **Entrant:** approved publishing the new moves, and then building the two-player mode on phones.
+- **Claude:** built it. Chose one fake footstep a round, the four-letter codes, pausing when a phone drops out with a short breath before play goes on, keeping the keyboard and mouse duel as a backup, and connecting over Wi-Fi without internet as well as online. For the entrant to review with two real phones.
 
 ## Still the entrant's to decide
 

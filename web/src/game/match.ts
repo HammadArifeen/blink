@@ -9,7 +9,7 @@ import { sound } from './sound.ts'
 import type { Squad } from './squads.ts'
 import type { Herd, Move } from './steer.ts'
 import { hearSteps, planDuel } from './steer.ts'
-import { bridgeAt, swiped, withFlare, withGate } from './tools.ts'
+import { bridgeAt, onBridge, swiped, withFlare, withGate } from './tools.ts'
 
 export type RoundLog = { won: boolean; caught: number; score: number; sweep: boolean; ghost: number }
 
@@ -79,7 +79,7 @@ const LESSON_SNAP = 3.1
 const AFTER = 2
 
 /** With this little time left a tap can only mean a trap. */
-const TOO_LATE = 0.7
+export const TOO_LATE = 0.7
 
 /** Runs one match. It knows nothing about the screen; the renderer reads it. */
 export class Match implements Scene {
@@ -255,6 +255,7 @@ export class Match implements Scene {
   }
 
   light(at: Pt) {
+    if (!this.has('flare') || this.phase !== 'dark') return
     const only = this.plan.coach?.light
     const { waiting } = this
     if ((waiting && waiting !== 'flare') || (only && Math.hypot(at.x - only.x, at.y - only.y) > FLARE.r)) return this.refuse()
@@ -298,6 +299,23 @@ export class Match implements Scene {
     const trap = trapAfterHold(at, held)
     const { waiting } = this
     if (trap.mult < (this.plan.coach?.needMult ?? 0) || (waiting && waiting !== 'trap')) return this.refuse()
+    this.land(trap)
+  }
+
+  /** A trap set on a phone, exactly as big as the player saw it. */
+  setTrap(at: Pt, held: number) {
+    this.cancel()
+    if (this.phase === 'dark' && this.traps.length < this.trapsMax) this.land(trapAfterHold(this.clamp(at), held))
+  }
+
+  /** What a player on a phone is doing right now, so the big screen can show it. */
+  watchHand(aim: Scene['aim'], slash: Scene['slash']) {
+    if (this.phase !== 'dark') return
+    this.aim = aim && this.traps.length < this.trapsMax ? { at: this.clamp(aim.at), held: Math.min(TRAP.holdSeconds, aim.held) } : null
+    this.slash = slash && this.has('gate') ? slash : null
+  }
+
+  private land(trap: Trap) {
     this.nudge = false
     this.traps.push(trap)
     this.landed.push(this.age)
@@ -335,6 +353,18 @@ export class Match implements Scene {
     if (!herd || this.committed || this.phase !== 'dark') return
     const last = herd.orders.findLast((o) => o.move)?.move ?? 'jog'
     if (move !== last) herd.order({ t: this.clock, move })
+  }
+
+  /** Whether the runner can still plant a footstep this round. */
+  get canFake(): boolean {
+    return !!this.plan.herd && !this.committed && !this.plan.pings.some((p) => p.fake)
+  }
+
+  /** The runner plants one footstep a round. It sounds and looks like any other. */
+  fake(at: Pt) {
+    if (this.phase !== 'dark' || !this.canFake) return
+    this.plan.pings.push({ ...onBridge(this.plan.map, this.clamp(at)), t: this.clock, fake: true })
+    this.emit()
   }
 
   /** The system took the pointer away, so no trap was meant. */

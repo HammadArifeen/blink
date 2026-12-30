@@ -235,7 +235,7 @@ export function planDuel(seed: number, index: number, orders: Order[] = []): Rou
 
 /** Footsteps depend on where the squad really is, so they are only known as they happen. */
 export function hearSteps(plan: RoundPlan, herd: Herd, seed: number): Ping | null {
-  const n = plan.pings.length
+  const n = plan.pings.filter((p) => !p.fake).length
   const t = plan.glimpse + plan.dark * CLUES[n]
   if (n >= CLUES.length || herd.time < t) return null
   const rng = makeRng(mix(seed, plan.index, n, 43))

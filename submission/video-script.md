@@ -17,7 +17,7 @@ Record the real game with its own sound. Don't add music, logos or other brands.
 | 1:27 | The results text, close up. | That's a real competitive skill. Teams study recorded matches to learn what an opponent always does. This is a minute of practice at it. |
 | 1:38 | **Make your own squad**: choose Send bait and Freeze, then hand over. | Then it's your turn. Build a squad with your own habit, hand over, and see who you can fool. |
 | 1:52 | A friend plays it and gets fooled. The scoreboard shows "Fooled 1 of 1". | The scoreboard keeps count, so you have a reason to come back. |
-| 2:02 | **Two players**: one person on the keyboard, one on the mouse, the crowd's screen between them. Lights on, somebody groans. | Or play each other. One of you steers the squad in the dark. The other hunts it. Afterwards, it tells you what your own habit was. |
+| 2:02 | **Two players**: two people scan the code. Show both phones: one with the squad, one dark. Lights on, somebody groans. | Or play each other, with your phones as secret controllers. Only one of you can see the squad. Fake a footstep, and send them the wrong way. |
 | 2:17 | Turn off the Wi-Fi. Leave the menu alone. Cut to the demo playing itself. | It runs offline, and when nobody's there, it plays itself. |
 | 2:26 | WebStorm: run **Check everything**, tests turning green. | I directed an AI agent to build it, and ran, played and checked it in WebStorm. Scripted players test every habit, to make sure it can be learned. |
 | 2:40 | The crowd's screen again. Lights out. | Blink. One look. Then where will they be? |

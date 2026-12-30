@@ -4,13 +4,17 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { BoardScreen } from './ui/BoardScreen.tsx'
+import { Phone } from './ui/Phone.tsx'
 
-const wall = new URLSearchParams(location.search).get('screen') === 'board'
+const query = new URLSearchParams(location.search)
+const wall = query.get('screen') === 'board'
+/** Phones scan an address like `?join=ABCD`. */
+const join = query.get('join')
 
 const show = () =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      {wall ? <BoardScreen /> : <App />}
+      {join !== null ? <Phone code={join} /> : wall ? <BoardScreen /> : <App />}
     </StrictMode>,
   )
 

@@ -48,14 +48,15 @@ Your eyes won't save you, because every squad has a habit. Redline sprints the m
 
 **For two players: Duel in the dark**
 
-- One person steers the squad with the keyboard. The other hunts it with the mouse. Neither can see it.
-- Near the end the runner's keys lock, so the hunter gets a fair chance to strike.
-- Every key makes the same sound, so the runner can bluff.
+- One person steers a squad in the dark. The other hunts it.
+- Scan a code and your phones become secret controllers. Only the runner's phone shows the squad, and they can fake a footstep once a round.
+- No phones? Share a keyboard and mouse. Neither player can see the squad, and every key makes the same sound, so the runner can bluff.
+- Near the end the runner's controls lock, so the hunter gets a fair chance to strike.
 - They swap after three rounds. At the end, the game tells each player if they had a habit of their own.
 
 **For the people running the booth**
 
-- Once both screens are open, it needs no internet connection.
+- Once both screens are open, it needs no internet connection. Phones can join over the booth's own Wi-Fi.
 - It resets for the next player when left alone, and plays a silent demo to draw people in.
 
 Nine squads, five maps and 15 player-made habits. All characters, maps and sounds are original.
@@ -70,7 +71,7 @@ Nine squads, five maps and 15 player-made habits. All characters, maps and sound
 
 **Making it work for a line of people.** The crowd's screen gives spectators a secret to keep. Player-made squads give people a reason to come back and see who they fooled.
 
-**Making it reliable.** All movement depends only on a seed and the time, so replays, saved runs and the second screen always match. In the two-player mode it also depends on the runner's key presses, and the second screen receives those. There is no server. 44 automated tests cover the rules, the fairness of every habit, the two-player mode, the demo and the second screen.
+**Making it reliable.** All movement depends only on a seed and the time, so replays, saved runs and the second screen always match. In the two-player mode it also depends on what the runner presses, and the other screens receive that. The hunter's phone is never sent where the squad went until the lights come on, so there is nothing to peek at. A tiny relay passes messages between the screen and the phones, and stores nothing. If a phone drops out, the round waits for it. 52 automated tests cover the rules, the fairness of every habit, the two-player mode, whole duels played from two phones, the demo and the second screen.
 
 ## JetBrains tools
 
@@ -84,7 +85,7 @@ The code was written with an AI agent, Claude Code, under the entrant's directio
 2. Press **Play Redline**. The practice takes about a minute, or choose **Skip practice**.
 3. For the crowd's screen, choose **Open the scoreboard screen** on the menu. Keep that window visible in the same browser while you play.
 4. After a match, choose **Make your own squad**.
-5. With somebody next to you, choose **Two players** on the menu. It takes about two and a half minutes.
+5. With somebody next to you, choose **Two players** on the menu. It takes about two and a half minutes. If a code appears, scan it with two phones. Otherwise, share the keyboard and mouse.
 
 ## Built with
 

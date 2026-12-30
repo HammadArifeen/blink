@@ -14,6 +14,9 @@ import { Play } from './ui/Play.tsx'
 import { Results } from './ui/Results.tsx'
 import { Select } from './ui/Select.tsx'
 import { Versus } from './ui/Versus.tsx'
+import { Host } from './net/host.ts'
+import type { Relay } from './net/link.ts'
+import { findRelay, phonesCanReach } from './net/link.ts'
 import type { Made } from './ui/made.ts'
 import { addMade, countMeeting, readMade } from './ui/made.ts'
 
@@ -23,8 +26,8 @@ type Screen =
   | { at: 'play'; id: number; squad: Squad; seed: number; ghost?: Ghost }
   | { at: 'results'; match: Match }
   | { at: 'make' }
-  | { at: 'versus'; id: number; squads: [Squad, Squad]; seed: number }
-  | { at: 'versusEnd'; match: Match }
+  | { at: 'versus'; id: number; squads: [Squad, Squad]; seed: number; host?: Host; flipped?: boolean }
+  | { at: 'versusEnd'; match: Match; host?: Host; flipped?: boolean }
   | { at: 'demo'; id: number; squad: Squad; seed: number }
 
 /** An abandoned booth returns to the start for the next person. */
@@ -76,8 +79,15 @@ export default function App() {
     setScreen(taught ? match : { at: 'lesson', id: ++ids, then: match })
   }
 
-  const versus = (squads: [Squad, Squad]) =>
-    setScreen({ at: 'versus', id: ++ids, squads, seed: Math.floor(Math.random() * 2 ** 31) })
+  // Phones can only join when there is somewhere for them to connect.
+  const [relay, setRelay] = useState<Relay | null>(null)
+  useEffect(() => void findRelay().then((r) => setRelay(r && phonesCanReach(r) ? r : null)), [])
+  const host = 'host' in screen ? screen.host : undefined
+  useEffect(() => () => host?.close(), [host])
+
+  const versus = (squads: [Squad, Squad], host?: Host, flipped = false) =>
+    setScreen({ at: 'versus', id: ++ids, squads, seed: Math.floor(Math.random() * 2 ** 31), host, flipped })
+  const withPhones = (squads: [Squad, Squad]) => versus(squads, relay ? new Host(relay) : undefined)
 
   const home = useCallback(() => setScreen({ at: 'select' }), [])
 
@@ -184,7 +194,8 @@ export default function App() {
           onPlay={() => play(squad)}
           onDuel={(e) => play(squad, { name: e.name, run: e.run! })}
           onLesson={() => setScreen({ at: 'lesson', id: ++ids, then: null })}
-          onVersus={() => versus([squad, SQUADS[(SQUADS.indexOf(squad) + 1) % SQUADS.length]])}
+          phones={!!relay}
+          onVersus={() => withPhones([squad, SQUADS[(SQUADS.indexOf(squad) + 1) % SQUADS.length]])}
           onMake={() => setScreen({ at: 'make' })}
           onFresh={() => fresh(SQUADS[0])}
         />
@@ -236,17 +247,22 @@ export default function App() {
           key={screen.id}
           squads={screen.squads}
           seed={screen.seed}
-          onDone={(match) => setScreen({ at: 'versusEnd', match })}
+          host={screen.host}
+          flipped={screen.flipped}
+          onKeyboard={() => versus(screen.squads)}
+          onPhones={relay ? () => withPhones(screen.squads) : undefined}
+          onDone={(match) => setScreen({ at: 'versusEnd', match, host: screen.host, flipped: screen.flipped })}
           onLeave={home}
         />
       )}
       {screen.at === 'versusEnd' && (
         <DuelResults
           match={screen.match}
+          host={screen.host}
           onRematch={() => {
             // Whoever hunted first now steers first.
             const [a, b] = screen.match.hud.duel!.squads
-            versus([b, a])
+            versus([b, a], screen.host, !screen.flipped)
           }}
           onHome={home}
         />
@@ -260,7 +276,7 @@ export default function App() {
         />
       )}
       {!demo && <button
-        className={`mute ${inMatch ? 'in-play' : ''}`}
+        className={`mute ${inMatch ? 'in-play' : ''} ${screen.at === 'versus' ? 'in-duel' : ''}`}
         aria-pressed={quiet}
         aria-label="Mute sound"
         onClick={() => {

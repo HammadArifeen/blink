@@ -15,6 +15,8 @@ type Options = {
   keys: ((match: Match) => Keys) | null
   /** Plays by itself, for an empty booth. */
   drive?: (match: Match) => void
+  /** Called every frame. The match moves on by as much as this returns. */
+  pace?: (match: Match, dt: number) => number
   onDone: (match: Match) => void
 }
 
@@ -25,7 +27,7 @@ export function useStage(make: () => Match, options: Options) {
   const root = useRef<HTMLElement>(null)
   const finger = useRef(false)
   const [match] = useState(make)
-  const [{ keys: listenTo, drive }] = useState(options)
+  const [{ keys: listenTo, drive, pace }] = useState(options)
   const [hud, setHud] = useState<Hud>(match.hud)
   const done = useRef(options.onDone)
   useEffect(() => {
@@ -68,7 +70,7 @@ export function useStage(make: () => Match, options: Options) {
       last = now
       drive?.(match)
       keys?.step(dt)
-      match.step(dt)
+      match.step(pace ? pace(match, dt) : dt)
       live?.step(match, dt)
       draw(dt)
       frame = requestAnimationFrame(loop)
@@ -84,7 +86,7 @@ export function useStage(make: () => Match, options: Options) {
       live?.stop()
       match.dispose()
     }
-  }, [match, drive, listenTo])
+  }, [match, drive, listenTo, pace])
 
   const at = (e: React.PointerEvent) => {
     const size = sizeOf({ ...match.plan.map, upright: match.upright })

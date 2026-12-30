@@ -1,36 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { wayOf } from '../game/maps.ts'
 import type { DuelHud, Match, Player } from '../game/match.ts'
-import { drawTryout } from '../game/render.ts'
 import { HALF } from '../game/sim.ts'
-import type { Squad } from '../game/squads.ts'
 import type { Tryout } from '../game/steer.ts'
 import { Buddy } from './Buddy.tsx'
-import { fitCanvas } from './canvas.ts'
-
-/** The runner's keys do something here at once, with the lights on. */
-function TryoutMap({ tryout, squad }: { tryout: Tryout; squad: Squad }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const el = ref.current!
-    const ctx = el.getContext('2d')!
-    let frame = 0
-    let last = performance.now()
-    let age = 0
-    const loop = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0, now - last) / 1000)
-      last = now
-      age += dt
-      tryout.step(dt)
-      const { w, h, dpr } = fitCanvas(el)
-      drawTryout(ctx, squad, tryout.herd, w, h, dpr, age)
-      frame = requestAnimationFrame(loop)
-    }
-    frame = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(frame)
-  }, [tryout, squad])
-  return <canvas ref={ref} className="tryout" role="img" aria-label="Try the keys here" />
-}
+import { TryoutMap } from './TryoutMap.tsx'
 
 type Props = {
   match: Match
@@ -38,10 +12,12 @@ type Props = {
   round: number
   tryout: Tryout
   onSwitch: (who: Player) => void
+  /** Offered when phones could join instead. */
+  onPhones?: () => void
 }
 
 /** Who does what, and how. Shown before the first round and again when they swap. */
-export function Ready({ match, duel, round, tryout, onSwitch }: Props) {
+export function Ready({ match, duel, round, tryout, onSwitch, onPhones }: Props) {
   const { map } = match.plan
   useEffect(() => tryout.on(map), [tryout, map])
   const swap = round >= HALF
@@ -70,6 +46,11 @@ export function Ready({ match, duel, round, tryout, onSwitch }: Props) {
           {swap
             ? goal
             : 'One of you steers a squad that neither of you can see. The other traps it. Three rounds each.'}
+          {onPhones && !swap && (
+            <button className="quiet" onClick={onPhones}>
+              Use your phones instead
+            </button>
+          )}
         </p>
       </div>
       <section className="role">
