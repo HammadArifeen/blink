@@ -19,7 +19,9 @@ const DT = 1 / 60
 
 /** A big screen and its phones, joined by a real room with no network in between. */
 function booth(seed = 5) {
-  const room = new Room()
+  // The relay limits messages by the clock, and these matches run far faster than real time.
+  let clock = 0
+  const room = new Room(() => clock)
   const plug = (options: LinkOptions, as: 'host' | 'phone', wish?: Seat) => {
     let open = true
     const peer: Peer = {
@@ -69,6 +71,7 @@ function booth(seed = 5) {
   const match = new Match(SQUADS[0], seed, { rival: SQUADS[2] })
   host.play(match, false)
   const step = () => {
+    clock += DT * 1000
     host.step(DT)
     if (match.phase === 'ready' || host.running) match.step(DT)
   }
