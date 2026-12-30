@@ -1,31 +1,14 @@
 import { drawBuddy, drawEyes, lids } from './buddy.ts'
 import type { GameMap, Pt } from './maps.ts'
-import { WORLD } from './maps.ts'
+import { WORLD, wayOf } from './maps.ts'
 import type { Scene } from './scene.ts'
 import type { RoundPlan, Runner, Trap } from './sim.ts'
 import { TRAP, runnerAt, trapAfterHold } from './sim.ts'
+import type { Lean, Theme } from './sky.ts'
+import { DARK, LIT, drawParty, drawSky, picture } from './sky.ts'
 import type { Squad } from './squads.ts'
+import type { Herd } from './steer.ts'
 
-/** Two worlds share one map: the lit one and the dark one. The eyelid cuts between them. */
-type Theme = { sky: string; cloud: string; side: string; edge: string; floor: string; mark: string; text: string }
-const LIT: Theme = {
-  sky: '#d9f1fc',
-  cloud: '#e9f8ff',
-  side: '#8cc9e6',
-  edge: '#a9d9ef',
-  floor: '#ffffff',
-  mark: '#d3ebf6',
-  text: '#006a94',
-}
-const DARK: Theme = {
-  sky: '#071722',
-  cloud: '#0a1d2a',
-  side: '#0b2433',
-  edge: '#24485e',
-  floor: '#122c3d',
-  mark: '#1b3c50',
-  text: '#8fdcff',
-}
 const INK = '#06202f'
 const BLUE = '#00aeef'
 const FONT = '"Archivo Variable", system-ui, sans-serif'
@@ -58,67 +41,100 @@ function circle(c: CanvasRenderingContext2D, p: Pt, r: number) {
   c.arc(p.x, p.y, Math.max(0, r), 0, Math.PI * 2)
 }
 
-// Clouds keep to the edges of the screen, away from the lanes.
-const CLOUDS = [
-  [0.05, 0.3, 1.1],
-  [0.93, 0.24, 1.3],
-  [0.02, 0.8, 1.5],
-  [0.97, 0.76, 1.1],
-  [0.3, 0.97, 1.2],
-  [0.72, 1.0, 1.5],
-]
+/** Room for a lane's full width and its side wall. */
+const EDGE = 52
 
-function drawSky(c: CanvasRenderingContext2D, w: number, h: number, theme: Theme, age: number) {
-  c.fillStyle = theme.sky
-  c.fillRect(0, 0, w, h)
-  c.fillStyle = theme.cloud
-  const unit = Math.min(w, h) * 0.085
-  CLOUDS.forEach(([fx, fy, s], i) => {
-    const x = fx * w + Math.sin(age * 0.09 + i * 1.7) * unit * 0.6
-    const y = fy * h
-    const r = unit * s
+/** `age` keeps the map alive. `built` from 0 to 1 rolls the lanes out from where the squad starts. */
+export function drawMap(c: CanvasRenderingContext2D, map: GameMap, theme: Theme, age = 0, built = 1) {
+  const way = wayOf(map)
+  c.save()
+  if (built < 1) {
+    const reach = (WORLD.w + 200) * built
     c.beginPath()
-    c.arc(x - r * 1.05, y + r * 0.18, r * 0.62, 0, Math.PI * 2)
-    c.arc(x, y - r * 0.2, r, 0, Math.PI * 2)
-    c.arc(x + r * 1.15, y + r * 0.1, r * 0.72, 0, Math.PI * 2)
-    c.fill()
+    c.rect(way > 0 ? -100 : WORLD.w + 100 - reach, -200, reach, WORLD.h + 400)
+    c.clip()
+  }
+  // Lanes keep their shape all round, so each layer is drawn once, in whole screen pixels to stay sharp.
+  const at = c.getTransform()
+  const k = at.a
+  const put = (name: string, drop: number, paint: (p: CanvasRenderingContext2D) => void) => {
+    const x = at.e - EDGE * k
+    const y = at.f + (drop - EDGE) * k
+    const sub = name === 'shade' ? 0 : y - Math.floor(y)
+    const key = `${name} ${map.id} ${way} ${theme.floor} ${k.toFixed(4)} ${(x - Math.floor(x)).toFixed(2)} ${sub.toFixed(2)}`
+    const el = picture(key, (WORLD.w + EDGE * 2) * k + 2, (WORLD.h + EDGE * 2) * k + 2, (p) => {
+      p.setTransform(k, 0, 0, k, x - Math.floor(x) + EDGE * k, sub + EDGE * k)
+      p.lineCap = 'round'
+      p.lineJoin = 'round'
+      paint(p)
+    })
+    c.save()
+    c.resetTransform()
+    c.drawImage(el, Math.floor(x), name === 'shade' ? y : Math.floor(y))
+    c.restore()
+  }
+  const lay = (p: CanvasRenderingContext2D, width: number, color: string, drop = 0) => {
+    p.strokeStyle = color
+    p.lineWidth = width
+    p.beginPath()
+    for (const [a, b] of map.edges) {
+      p.moveTo(map.nodes[a].x, map.nodes[a].y + drop)
+      p.lineTo(map.nodes[b].x, map.nodes[b].y + drop)
+    }
+    p.stroke()
+  }
+  // The shadow far below breathes, so the bridges seem to float. The lanes never move: they are aimed at.
+  put('shade', 40 + Math.sin(age * 0.8) * 5, (p) => lay(p, 58, theme.shade))
+  // The side wall makes the lanes read as bridges.
+  put('lanes', 0, (p) => {
+    lay(p, 66, theme.side, 13)
+    lay(p, 66, theme.edge)
+    lay(p, 60, theme.floor)
   })
-}
-
-export function drawMap(c: CanvasRenderingContext2D, map: GameMap, theme: Theme) {
   c.lineCap = 'round'
   c.lineJoin = 'round'
-  const lay = (width: number, color: string, drop = 0) => {
-    c.strokeStyle = color
-    c.lineWidth = width
-    c.beginPath()
-    for (const [a, b] of map.edges) {
-      c.moveTo(map.nodes[a].x, map.nodes[a].y + drop)
-      c.lineTo(map.nodes[b].x, map.nodes[b].y + drop)
-    }
-    c.stroke()
-  }
-  // The side wall makes the lanes read as bridges.
-  lay(66, theme.side, 13)
-  lay(66, theme.edge)
-  lay(60, theme.floor)
-  // Chevrons point the way the squad is heading.
-  c.strokeStyle = theme.mark
+  // Chevrons point the way the squad is heading, and a glow runs through them.
   c.lineWidth = 6
-  const way = map.nodes.g0.x > map.nodes.s0.x ? 1 : -1
   for (const lane of [0, 1, 2] as const) {
     const a = map.nodes[`l${lane}`]
     const b = map.nodes[`g${lane}`]
-    for (const f of [0.62, 0.78, 0.94]) {
+    ;[0.62, 0.78, 0.94].forEach((f, i) => {
+      const flow = Math.max(0, Math.sin(age * 3.2 - i * 0.9)) ** 2
       const x = a.x + (b.x - a.x) * f
       const y = a.y + (b.y - a.y) * f
       c.beginPath()
       c.moveTo(x - 7 * way, y - 13)
       c.lineTo(x + 6 * way, y)
       c.lineTo(x - 7 * way, y + 13)
+      c.strokeStyle = theme.mark
       c.stroke()
+      if (theme.glow === theme.mark) return
+      c.globalAlpha = flow
+      c.strokeStyle = theme.glow
+      c.stroke()
+      c.globalAlpha = 1
+    })
+  }
+  c.restore()
+}
+
+/** Small clouds kicked up behind a running squad. */
+function drawDust(c: CanvasRenderingContext2D, plan: { runners: Runner[] }, clock: number, theme: Theme) {
+  const every = 0.13
+  const life = 0.5
+  c.fillStyle = theme.dust
+  for (const r of plan.runners) {
+    for (let t = Math.floor(clock / every) * every; t > 0 && clock - t < life; t -= every) {
+      const look = heading(r, t)
+      if (!look.x && !look.y) continue
+      const f = (clock - t) / life
+      const p = runnerAt(r, t)
+      c.globalAlpha = (1 - f) * 0.75
+      circle(c, { x: p.x - look.x * 12, y: p.y + 14 - f * 7 }, 3 + f * 5.5)
+      c.fill()
     }
   }
+  c.globalAlpha = 1
 }
 
 /** Solid while you could see them, bolder where you could not. */
@@ -198,8 +214,21 @@ function landings(at: Pt[]): Pt[] {
   return out
 }
 
+/** Where each trap's multiplier goes: above it, or the next free place when another number is there. */
+function labelSpots(traps: Trap[]): Pt[] {
+  const taken: Pt[] = []
+  for (const t of traps) {
+    const above = t.y - t.r - 17
+    const below = t.y + t.r + 18
+    const places = [above, below, above - 26, below + 26].filter((y) => y >= -34 && y <= WORLD.h + 34)
+    const free = places.find((y) => taken.every((p) => Math.abs(p.x - t.x) > 46 || Math.abs(p.y - y) > 24))
+    taken.push({ x: t.x, y: free ?? places[0] })
+  }
+  return taken
+}
+
 /** A ring of five segments. Each lit one is another step of payout. */
-function drawTrap(c: CanvasRenderingContext2D, t: Trap, theme: Theme, scale: number, label: boolean) {
+function drawTrap(c: CanvasRenderingContext2D, t: Trap, theme: Theme, scale: number, label: Pt | null) {
   const r = t.r * scale
   circle(c, t, r)
   c.fillStyle = theme === LIT ? 'rgb(0 174 239 / 0.13)' : 'rgb(0 174 239 / 0.17)'
@@ -219,7 +248,7 @@ function drawTrap(c: CanvasRenderingContext2D, t: Trap, theme: Theme, scale: num
   c.font = `850 22px ${FONT}`
   c.textAlign = 'center'
   c.textBaseline = 'middle'
-  c.fillText(`×${t.mult}`, t.x, t.y - r - 17 < -34 ? t.y + r + 18 : t.y - r - 17)
+  c.fillText(`×${t.mult}`, label.x, label.y)
 }
 
 function pop(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color = INK) {
@@ -245,6 +274,10 @@ export class Renderer {
     this.crowd = crowd
   }
 
+  /** Where the sky leans, easing toward the pointer. */
+  private lean: Lean = { x: 0, y: 0 }
+  goal: Lean = { x: 0, y: 0 }
+
   draw(c: CanvasRenderingContext2D, m: Scene, w: number, h: number, slot: Box, dpr: number, dt: number, calm: boolean) {
     const speed = calm ? 2.5 : m.lit ? 3.6 : 5.5
     this.open = clamp01(this.open + (m.lit ? dt : -dt) * speed)
@@ -252,12 +285,17 @@ export class Renderer {
     const world = () => c.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.dx, dpr * v.dy)
     const screen = () => c.setTransform(dpr, 0, 0, dpr, 0, 0)
     const age = calm ? 0 : m.age
+    if (!calm) {
+      const ease = 1 - Math.exp(-dt * 4)
+      this.lean.x += (this.goal.x - this.lean.x) * ease
+      this.lean.y += (this.goal.y - this.lean.y) * ease
+    }
 
     if (this.open < 1) {
       screen()
-      drawSky(c, w, h, DARK, age)
+      drawSky(c, w, h, DARK, age, this.lean)
       world()
-      if (m.phase !== 'intro') this.dark(c, m)
+      if (m.phase !== 'intro') this.dark(c, m, calm)
     }
     if (this.open > 0) {
       c.save()
@@ -270,17 +308,35 @@ export class Renderer {
         c.ellipse(w / 2, slot.y + slot.h / 2, w * (0.75 + f * 0.5), h * 1.25 * f, 0, 0, Math.PI * 2)
         c.clip()
       }
-      drawSky(c, w, h, LIT, age)
+      drawSky(c, w, h, LIT, age, this.lean)
+      // Behind the lanes, so it never covers who was caught.
+      if (!calm && m.phase === 'snap' && m.result!.won) drawParty(c, w, h, m.t - 0.2, m.result!.sweep ? 110 : 45, m.squad.color)
       world()
-      this.light(c, m)
+      this.light(c, m, calm)
       c.restore()
+      if (!calm && this.open < 1) this.lid(c, w, h, slot)
     }
     world()
     if (m.phase === 'snap') this.payouts(c, m)
   }
 
-  private dark(c: CanvasRenderingContext2D, m: Scene) {
-    drawMap(c, m.plan.map, DARK)
+  /** The edge of the eyelid, thick while it moves. */
+  private lid(c: CanvasRenderingContext2D, w: number, h: number, slot: Box) {
+    c.save()
+    c.resetTransform()
+    const k = c.canvas.width / w
+    c.scale(k, k)
+    const f = easeInOut(this.open)
+    c.beginPath()
+    c.ellipse(w / 2, slot.y + slot.h / 2, w * (0.75 + f * 0.5), h * 1.25 * f, 0, 0, Math.PI * 2)
+    c.lineWidth = 3 + 15 * Math.sin(this.open * Math.PI)
+    c.strokeStyle = BLUE
+    c.stroke()
+    c.restore()
+  }
+
+  private dark(c: CanvasRenderingContext2D, m: Scene, calm: boolean) {
+    drawMap(c, m.plan.map, DARK, 0, m.phase === 'card' && !calm ? easeInOut(clamp01(m.t / 0.6)) : 1)
     if (m.phase !== 'dark') return
     const target = m.plan.coach?.target
     if (target && !m.traps.length) {
@@ -304,7 +360,7 @@ export class Renderer {
       c.lineWidth = 1.5
       c.strokeStyle = 'rgb(143 220 255 / 0.28)'
       c.stroke()
-      drawTrap(c, t, DARK, 1, true)
+      drawTrap(c, t, DARK, 1, labelSpots([...m.traps, t])[m.traps.length])
     }
     this.cursor(c, m, '#8fdcff')
     if (!(m.plan.coach?.wait && !m.traps.length)) this.timer(c, m)
@@ -327,8 +383,8 @@ export class Renderer {
     c.stroke()
   }
 
-  private light(c: CanvasRenderingContext2D, m: Scene) {
-    drawMap(c, m.plan.map, LIT)
+  private light(c: CanvasRenderingContext2D, m: Scene, calm: boolean) {
+    drawMap(c, m.plan.map, LIT, calm ? 0 : m.age)
     const shown = m.phase === 'replay' || m.phase === 'snap'
     if (shown) drawTrails(c, m.plan, m.squad.color, m.clock)
     if (m.phase === 'glimpse') this.cursor(c, m, '#006a94')
@@ -343,6 +399,7 @@ export class Renderer {
       }
     }
     if (shown) this.traps(c, m, LIT)
+    if (!calm && m.phase !== 'snap') drawDust(c, m.plan, m.clock, LIT)
     this.runners(c, m)
   }
 
@@ -401,12 +458,22 @@ export class Renderer {
   }
 
   private traps(c: CanvasRenderingContext2D, m: Scene, theme: Theme) {
+    const spots = labelSpots(m.traps)
     m.traps.forEach((t, i) => {
       const born = clamp01((m.age - m.landed[i]) / 0.24)
       let scale = 0.8 + 0.2 * spring(born)
       const paid = m.phase === 'snap' && m.result!.catches.some((k) => k.trap === i)
       if (paid) scale -= Math.sin(clamp01(m.t / 0.3) * Math.PI) * 0.09
-      drawTrap(c, t, theme, scale, !paid)
+      // Once anybody is caught, the points say it all. A lone multiplier would sit among them.
+      drawTrap(c, t, theme, scale, m.phase === 'snap' && m.result!.caught > 0 ? null : spots[i])
+      // A ring runs outward when a trap lands, and again when it catches somebody.
+      const wave = (paid ? m.t - 0.12 : m.phase === 'dark' ? m.age - m.landed[i] : 1) / 0.45
+      if (wave > 0 && wave < 1) {
+        circle(c, t, t.r + easeOut(wave) * 34)
+        c.lineWidth = 5 * (1 - wave)
+        c.strokeStyle = `rgb(0 174 239 / ${(1 - wave) * 0.7})`
+        c.stroke()
+      }
     })
   }
 
@@ -459,9 +526,32 @@ export class Renderer {
       c.lineTo(500 + half, 634)
       c.stroke()
     }
+    const { commit, glimpse, dark } = m.plan
+    // In a duel the marks show when the runner's keys lock.
+    const late = commit === undefined ? 0.28 : 1 - (commit - glimpse) / dark
     bar(210, DARK.edge)
-    bar(210 * left, left < 0.28 ? '#ffd666' : BLUE)
+    bar(210 * left, left < late ? '#ffd666' : BLUE)
+    if (commit === undefined) return
+    c.lineWidth = 4
+    c.strokeStyle = '#ffd666'
+    c.beginPath()
+    for (const x of [500 - 210 * late, 500 + 210 * late]) {
+      c.moveTo(x, 624)
+      c.lineTo(x, 644)
+    }
+    c.stroke()
   }
+}
+
+/** A steered squad with the lights on, for trying the keys. */
+export function drawTryout(c: CanvasRenderingContext2D, squad: Squad, herd: Herd, w: number, h: number, dpr: number, age: number) {
+  const v = fit({ x: 0, y: 0, w, h })
+  c.setTransform(dpr, 0, 0, dpr, 0, 0)
+  c.clearRect(0, 0, w, h)
+  c.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.dx, dpr * v.dy)
+  drawMap(c, herd.map, LIT, age)
+  drawDust(c, herd, herd.time, LIT)
+  herd.runners.forEach((r, i) => drawRunner(c, squad, r, i, herd.time, age, 1.35))
 }
 
 /** One finished round on a loop, for the results screen. */
@@ -470,8 +560,9 @@ export function drawReplay(c: CanvasRenderingContext2D, squad: Squad, plan: Roun
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.clearRect(0, 0, w, h)
   c.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.dx, dpr * v.dy)
-  drawMap(c, plan.map, LIT)
+  drawMap(c, plan.map, LIT, time)
   const clock = Math.min(plan.lock, (time * 1.7) % (plan.lock + 2.2))
   drawTrails(c, plan, squad.color, clock)
+  drawDust(c, plan, clock, LIT)
   plan.runners.forEach((r, i) => drawRunner(c, squad, r, i, clock, time, 1.3))
 }

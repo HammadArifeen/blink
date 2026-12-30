@@ -202,6 +202,15 @@ export const sound = {
   },
   beat: (urgency: number) => tone({ f: 64 + urgency * 18, to: 40, d: 0.15, v: 0.34 + urgency * 0.25 }),
   lastCall: (n: number) => tone({ f: 880 + n * 110, d: 0.06, type: 'square', v: 0.11, echo: 0.3 }),
+  /** Any key the runner presses. Orders and bluffs must sound the same, or the hunter could tell. */
+  tap: () => tone({ f: 300, to: 240, d: 0.045, type: 'triangle', v: 0.2 }),
+  /** The squad has stopped listening: a bolt slides home. */
+  commit: () => {
+    air(700, 2600, 0.12, 0.3)
+    tone({ f: 330, d: 0.12, type: 'square', v: 0.1, echo: 0.5 })
+    tone({ f: 494, d: 0.24, type: 'square', v: 0.1, at: 0.11, echo: 0.8 })
+  },
+  ready: (pan: number) => [0, 7].forEach((n, i) => tone({ f: note(n, 440), d: 0.2, type: 'triangle', v: 0.3, pan, at: i * 0.08, echo: 0.6 })),
   /** Two quick feet, placed left or right to match the map. */
   step: (pan: number) => {
     for (const at of [0, 0.13]) {

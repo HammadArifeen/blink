@@ -93,6 +93,9 @@ export const MAPS: GameMap[] = [
   },
 ]
 
+/** Which way a squad runs on screen: 1 is to the right. */
+export const wayOf = (map: GameMap): 1 | -1 => (map.nodes.g0.x > map.nodes.s0.x ? 1 : -1)
+
 /** Teams swap sides at half time, so the same map reads differently. */
 export function flipMap(map: GameMap): GameMap {
   const flipped = {} as Record<NodeId, Pt>

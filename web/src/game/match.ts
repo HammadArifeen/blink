@@ -4,9 +4,11 @@ import { WORLD } from './maps.ts'
 import type { Phase, Scene } from './scene.ts'
 import { REPLAY, clockAt, isLit } from './scene.ts'
 import type { Coach, LaneCount, RoundPlan, RoundResult, Trap } from './sim.ts'
-import { ROUNDS, TRAP, TRAPS, countLanes, planRound, scoreRound, trapAfterHold } from './sim.ts'
+import { HALF, ROUNDS, TRAP, TRAPS, countLanes, planRound, scoreRound, trapAfterHold } from './sim.ts'
 import { sound } from './sound.ts'
 import type { Squad } from './squads.ts'
+import type { Herd, Move } from './steer.ts'
+import { hearSteps, planDuel } from './steer.ts'
 
 export type RoundLog = { won: boolean; caught: number; score: number; sweep: boolean; ghost: number }
 
@@ -18,7 +20,27 @@ export type MatchOptions = {
   ghost?: Ghost
   /** Play these rounds instead of a seeded match. */
   lesson?: { rounds: number; plan: (index: number) => RoundPlan }
+  /** Two players. The match's own squad runs first, and this one runs after the swap. */
+  rival?: Squad
 }
+
+/** Player 0 brought the match's own squad, and player 1 brought the rival. */
+export type Player = 0 | 1
+export type DuelHud = {
+  squads: [Squad, Squad]
+  hunter: Player
+  runner: Player
+  scores: [number, number]
+  ready: { runner: boolean; hunter: boolean }
+  /** The squad has stopped taking orders. */
+  committed: boolean
+}
+
+/** Player 0 on a tie, so there is always somebody to show. */
+export const winnerOf = (scores: [number, number]): Player => (scores[1] > scores[0] ? 1 : 0)
+
+/** Whoever hunts in this round. The other one steers. */
+export const hunterIn = (round: number): Player => (round < HALF ? 1 : 0)
 
 /** The part of a match the interface needs. A new object is made on every change. */
 export type Hud = {
@@ -38,6 +60,7 @@ export type Hud = {
   coach: Coach | null
   /** The last trap was refused because it was too big. */
   nudge: boolean
+  duel: DuelHud | null
 }
 
 const INTRO = 3.2
@@ -45,12 +68,13 @@ const CARD = 1.25
 const FINAL_CARD = 2
 const SNAP = 2.4
 const LESSON_SNAP = 3.1
+/** Long enough for steered runners to stroll off after they get away. */
+const AFTER = 2
 
 const panOf = (p: Pt) => (p.x / WORLD.w) * 1.6 - 0.8
 
 /** Runs one match. It knows nothing about the screen; the renderer reads it. */
 export class Match implements Scene {
-  readonly squad: Squad
   readonly seed: number
   plan: RoundPlan
   phase: Phase
@@ -79,15 +103,19 @@ export class Match implements Scene {
   private nextBeat = 0
   private lastCalls = 0
   private nudge = false
+  private home: Squad
+  private totals: [number, number] = [0, 0]
+  private ready = { runner: false, hunter: false }
+  private committed = false
   private options: MatchOptions
   private onChange: ((hud: Hud) => void) | null = null
 
   constructor(squad: Squad, seed: number, options: MatchOptions = {}) {
-    this.squad = squad
+    this.home = squad
     this.seed = seed
     this.options = options
     this.recording = { seed, traps: [], scores: [] }
-    this.phase = options.lesson ? 'card' : 'intro'
+    this.phase = options.rival ? 'ready' : options.lesson ? 'card' : 'intro'
     this.plan = this.nextPlan(0)
     this.hud = this.snapshot()
   }
@@ -100,8 +128,17 @@ export class Match implements Scene {
     return this.plan.coach?.traps ?? TRAPS
   }
 
+  /** The squad on the map. In a duel it changes at half time. */
+  get squad(): Squad {
+    const { rival } = this.options
+    // The first plan is made before there is one to ask.
+    return rival && this.plan && hunterIn(this.plan.index) === 0 ? rival : this.home
+  }
+
   private nextPlan(index: number): RoundPlan {
-    const plan = this.options.lesson?.plan(index) ?? planRound(this.squad, this.seed, index, this.lastTraps)
+    const plan =
+      this.options.lesson?.plan(index) ??
+      (this.options.rival ? planDuel(this.seed, index) : planRound(this.squad, this.seed, index, this.lastTraps))
     this.plans.push(plan)
     return plan
   }
@@ -175,6 +212,38 @@ export class Match implements Scene {
     this.emit()
   }
 
+  /** Before the first round, either player can bring a different squad. */
+  choose(who: Player, squad: Squad) {
+    if (this.phase !== 'ready' || this.plan.index > 0) return
+    if (who === 0) this.home = squad
+    else this.options = { ...this.options, rival: squad }
+    this.emit()
+  }
+
+  /** One of the two players is ready. The match goes on once both are. */
+  setReady(who: 'runner' | 'hunter') {
+    if (this.phase !== 'ready' || this.ready[who]) return
+    this.ready = { ...this.ready, [who]: true }
+    sound.ready(who === 'runner' ? -0.4 : 0.4)
+    if (this.ready.runner && this.ready.hunter) this.enter('card')
+    else this.emit()
+  }
+
+  /** The runner wants the next lane up or down. A press just before the lights go out still counts. */
+  steerLane(way: -1 | 1) {
+    const { herd } = this.plan
+    if (!herd || this.committed || (this.phase !== 'dark' && this.phase !== 'glimpse')) return
+    herd.order({ t: Math.max(this.clock, this.plan.glimpse), lane: way })
+  }
+
+  /** How the squad moves, for as long as the runner keeps it so. */
+  steerMove(move: Move) {
+    const { herd } = this.plan
+    if (!herd || this.committed || this.phase !== 'dark') return
+    const last = herd.orders.findLast((o) => o.move)?.move ?? 'jog'
+    if (move !== last) herd.order({ t: this.clock, move })
+  }
+
   /** The system took the pointer away, so no trap was meant. */
   cancel() {
     sound.chargeStop()
@@ -186,6 +255,7 @@ export class Match implements Scene {
     this.t += dt
     this.age += dt
     const p = this.plan
+    if (this.phase === 'ready') return
     if (this.phase === 'intro') {
       if (this.t >= INTRO) this.enter('card')
     } else if (this.phase === 'card') {
@@ -223,6 +293,7 @@ export class Match implements Scene {
       return
     }
     sound.darkLevel(this.t / p.dark)
+    if (p.herd) this.stepHerd(p.herd)
     const ping = p.pings[this.nextPing]
     if (ping && this.clock >= ping.t) {
       this.nextPing++
@@ -238,12 +309,25 @@ export class Match implements Scene {
     if (this.t >= p.dark) this.lockIn()
   }
 
+  private stepHerd(herd: Herd) {
+    const p = this.plan
+    herd.until(Math.min(this.clock, p.lock))
+    const heard = hearSteps(p, herd, this.seed)
+    if (heard) p.pings.push(heard)
+    if (!this.committed && this.clock >= p.commit!) {
+      this.committed = true
+      sound.commit()
+      this.emit()
+    }
+  }
+
   private lockIn() {
     this.release()
     sound.darkStop()
+    this.plan.herd?.until(this.plan.lock + AFTER)
     const { ghost, lesson } = this.options
     if (ghost) this.ghostTraps = this.squad.reacts ? [] : (ghost.run.traps[this.plan.index] ?? [])
-    else if (!lesson) this.ghostTraps = botTraps('reader', this.squad, this.seed, this.plan, this.lastTraps, 0.45, 80)
+    else if (!lesson && !this.options.rival) this.ghostTraps = botTraps('reader', this.squad, this.seed, this.plan, this.lastTraps, 0.45, 80)
     this.result = scoreRound(this.plan, this.traps)
     this.enter('replay')
     sound.lightsOn()
@@ -271,7 +355,9 @@ export class Match implements Scene {
     this.nextPing = 0
     this.nextBeat = 0
     this.lastCalls = 0
-    this.enter('card')
+    this.committed = false
+    this.ready = { runner: false, hunter: false }
+    this.enter(this.options.rival && this.plan.index === HALF ? 'ready' : 'card')
   }
 
   private enter(phase: Phase) {
@@ -284,6 +370,7 @@ export class Match implements Scene {
         ? (this.options.ghost.run.scores[this.plan.index] ?? 0)
         : scoreRound(this.plan, this.ghostTraps).score
       this.score += r.score
+      this.totals[hunterIn(this.plan.index)] += r.score
       this.ghostScore += ghost
       this.log = [...this.log, { won: r.won, caught: r.caught, score: r.score, sweep: r.sweep, ghost }]
       this.recording.traps.push(this.traps)
@@ -319,6 +406,21 @@ export class Match implements Scene {
       ghostRings: this.phase === 'snap' && this.ghostTraps.length > 0,
       coach: this.plan.coach ?? null,
       nudge: this.nudge,
+      duel: this.duelHud(),
+    }
+  }
+
+  private duelHud(): DuelHud | null {
+    const { rival } = this.options
+    if (!rival) return null
+    const hunter = hunterIn(this.plan.index)
+    return {
+      squads: [this.home, rival],
+      hunter,
+      runner: hunter === 0 ? 1 : 0,
+      scores: [...this.totals],
+      ready: this.ready,
+      committed: this.committed,
     }
   }
 

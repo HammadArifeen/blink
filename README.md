@@ -2,6 +2,8 @@
 
 **One look, then the lights go out. Trap them where they'll be.**
 
+**[Play it in your browser](https://hammadarifeen.github.io/blink/)**, with the sound on.
+
 Blink is a booth game about reading your opponent. You see a squad for about a second. Then it goes dark, they keep moving, and you have to trap them where you think they will be. Every squad has a habit. Learn it before the match ends.
 
 ![A round in the dark, with notes from earlier rounds on the left](docs/match.jpg)
@@ -13,6 +15,7 @@ Made for the Event Mini Game category of the Cloud9 x JetBrains Sky's the Limit 
 - **Quick.** A match takes about 70 seconds. First-time players get a short hands-on practice, which they can skip.
 - **Fun to watch.** A second screen shows the crowd where the squad is in the dark. The player can't see it.
 - **Runs itself.** It plays a demo when nobody is there, resets between players and needs no internet connection once loaded.
+- **Two can play.** In *Duel in the dark*, one person steers a squad that neither player can see, and the other hunts it. After three rounds they swap.
 - **Keeps growing.** Players build their own squads for the next person to read, and the scoreboard counts who they fooled.
 
 ![The crowd's screen: they can see the squad, the player cannot](docs/crowd.jpg)

@@ -2,6 +2,7 @@ import type { GameMap, Lane, Pt } from './maps.ts'
 import { MAPS, flipMap, laneOf, route } from './maps.ts'
 import { makeRng, mix, pick, range } from './rng.ts'
 import type { HabitContext, Squad } from './squads.ts'
+import type { Herd } from './steer.ts'
 
 export const ROUNDS = 6
 export const HALF = 3
@@ -29,6 +30,8 @@ export type Runner = {
   lead: number
   offset: Pt
   pace: { from: number; to: number; mult: number }[]
+  /** Where they were at every tick, when a person steers them. It replaces the path. */
+  track?: Pt[]
 }
 
 export type Ping = Pt & { t: number }
@@ -58,6 +61,10 @@ export type RoundPlan = {
   runners: Runner[]
   pings: Ping[]
   coach?: Coach
+  /** Set when a person steers the squad. */
+  herd?: Herd
+  /** When a steered squad stops taking orders, on the round's clock. */
+  commit?: number
 }
 
 /** A clue is a faint footstep. There are fewer as the match goes on. */
@@ -139,6 +146,12 @@ export function build(squad: Squad, ctx: HabitContext, setup: Setup): RoundPlan 
 
 /** Position is a pure function of time, so replays are exact. */
 export function runnerAt(r: Runner, t: number): Pt {
+  if (r.track) {
+    const at = Math.min(r.track.length - 1, Math.max(0, t * 60))
+    const a = r.track[Math.floor(at)]
+    const b = r.track[Math.ceil(at)]
+    return { x: a.x + (b.x - a.x) * (at % 1), y: a.y + (b.y - a.y) * (at % 1) }
+  }
   let moved = t
   for (const p of r.pace) {
     const overlap = Math.max(0, Math.min(t, p.to) - p.from)

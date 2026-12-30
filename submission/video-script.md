@@ -1,6 +1,6 @@
 # Video script
 
-Target: 2 minutes 40 seconds. Judges can stop watching at 3:00.
+Target: 2 minutes 48 seconds. Judges can stop watching at 3:00.
 
 Record the real game with its own sound. Don't add music, logos or other brands. Showing WebStorm is fine. Read the words in your own voice, at a normal pace.
 
@@ -17,13 +17,14 @@ Record the real game with its own sound. Don't add music, logos or other brands.
 | 1:27 | The results text, close up. | That's a real competitive skill. Teams study recorded matches to learn what an opponent always does. This is a minute of practice at it. |
 | 1:38 | **Make your own squad**: choose Send bait and Freeze, then hand over. | Then it's your turn. Build a squad with your own habit, hand over, and see who you can fool. |
 | 1:52 | A friend plays it and gets fooled. The scoreboard shows "Fooled 1 of 1". | The scoreboard keeps count, so you have a reason to come back. |
-| 2:02 | Turn off the Wi-Fi. Play on. The scoreboard updates. | It all runs offline, even the second screen. |
-| 2:10 | Leave the menu alone. Cut to the demo playing itself. | When nobody's there, it plays itself, then starts fresh for the next person. |
-| 2:19 | WebStorm: run **Check everything**, tests turning green. | I directed an AI agent to build it, and ran, played and checked it in WebStorm. Scripted players test every habit, to make sure it can be learned. |
-| 2:33 | The crowd's screen again. Lights out. | Blink. One look. Then where will they be? |
+| 2:02 | **Two players**: one person on the keyboard, one on the mouse, the crowd's screen between them. Lights on, somebody groans. | Or play each other. One of you steers the squad in the dark. The other hunts it. Afterwards, it tells you what your own habit was. |
+| 2:17 | Turn off the Wi-Fi. Leave the menu alone. Cut to the demo playing itself. | It runs offline, and when nobody's there, it plays itself. |
+| 2:26 | WebStorm: run **Check everything**, tests turning green. | I directed an AI agent to build it, and ran, played and checked it in WebStorm. Scripted players test every habit, to make sure it can be learned. |
+| 2:40 | The crowd's screen again. Lights out. | Blink. One look. Then where will they be? |
 
 ## Before you record
 
+- Play a full duel with your friend first, so the recorded one is quick.
 - Play each squad once, so you know what will happen.
 - Use sample initials on the scoreboard, not anybody's real name.
 - Record at 1920 x 1080 with the browser in full screen (F11).

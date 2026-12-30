@@ -21,6 +21,11 @@ The hackathon rules ask for the entrant's own ideas, so this file records them a
 - **Entrant:** asked for the submission to be prepared.
 - **Claude:** drafted the write-ups and the video script, and chose the MIT licence, for the entrant to review.
 - **Entrant:** approved publishing the project publicly as "blink".
+- **Entrant:** after playing, said the game felt static, asked for more background animation without losing clarity, and reported text overlapping when the window is resized. Asked for a player against player mode to be proposed.
+- **Claude:** fixed the overlaps, and chose the moving sky, the distant bridges, the confetti and the idle motion. For the entrant to review.
+- **Claude:** proposed a two-player mode called "Duel in the dark": one player steers the squad unseen while the other hunts it.
+- **Entrant:** approved building it.
+- **Claude:** built it. Chose the steering keys, the moment the runner's keys lock, letting other keys bluff, the page where players try the keys before they start, and telling each player their own habit at the end. For the entrant to review with a second person.
 
 ## Still the entrant's to decide
 

@@ -1,16 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { autoplay } from './game/autoplay.ts'
 import { wasFooled } from './game/custom.ts'
 import { LESSONS, planLesson } from './game/lesson.ts'
 import type { Ghost } from './game/match.ts'
-import { Match } from './game/match.ts'
+import { Match, winnerOf } from './game/match.ts'
 import { setMuted, sound, wakeSound } from './game/sound.ts'
 import type { Squad } from './game/squads.ts'
 import { ROOKIES, SQUADS } from './game/squads.ts'
+import { Backdrop } from './ui/Backdrop.tsx'
+import { DuelResults } from './ui/DuelResults.tsx'
 import { Maker } from './ui/Maker.tsx'
 import { Play } from './ui/Play.tsx'
 import { Results } from './ui/Results.tsx'
 import { Select } from './ui/Select.tsx'
+import { Versus } from './ui/Versus.tsx'
 import type { Made } from './ui/made.ts'
 import { addMade, countMeeting, readMade } from './ui/made.ts'
 
@@ -20,6 +23,8 @@ type Screen =
   | { at: 'play'; id: number; squad: Squad; seed: number; ghost?: Ghost }
   | { at: 'results'; match: Match }
   | { at: 'make' }
+  | { at: 'versus'; id: number; squads: [Squad, Squad]; seed: number }
+  | { at: 'versusEnd'; match: Match }
   | { at: 'demo'; id: number; squad: Squad; seed: number }
 
 /** An abandoned booth returns to the start for the next person. */
@@ -71,6 +76,11 @@ export default function App() {
     setScreen(taught ? match : { at: 'lesson', id: ++ids, then: match })
   }
 
+  const versus = (squads: [Squad, Squad]) =>
+    setScreen({ at: 'versus', id: ++ids, squads, seed: Math.floor(Math.random() * 2 ** 31) })
+
+  const home = useCallback(() => setScreen({ at: 'select' }), [])
+
   /** The next person starts with nothing given away. */
   const fresh = (next: Squad) => {
     setSquad(next)
@@ -94,8 +104,8 @@ export default function App() {
     setScreen(then ?? { at: 'select' })
   }
 
-  // A match always ends by itself. Everything else waits for a person.
-  const waits = screen.at !== 'play' && screen.at !== 'demo'
+  // A match always ends by itself, and a duel keeps its own watch. Everything else waits for a person.
+  const waits = screen.at !== 'play' && screen.at !== 'demo' && screen.at !== 'versus'
   const onMenu = screen.at === 'select'
   useEffect(() => {
     if (!waits) return
@@ -148,9 +158,20 @@ export default function App() {
   }, [])
 
   const next = SQUADS[(SQUADS.indexOf(squad) + 1) % SQUADS.length]
-  const inMatch = screen.at === 'play' || screen.at === 'lesson'
+  const inMatch = screen.at === 'play' || screen.at === 'lesson' || screen.at === 'versus'
+  /** Who runs over the bridges behind the page. */
+  const behind = () => {
+    if (screen.at === 'make') return undefined
+    if (screen.at !== 'versusEnd') return squad
+    const { squads, scores } = screen.match.hud.duel!
+    return squads[winnerOf(scores)]
+  }
+  // The end of a duel is always worth confetti.
+  const proud =
+    screen.at === 'versusEnd' || (screen.at === 'results' && screen.match.hud.log.filter((r) => r.won).length >= 4)
   return (
     <>
+      {!inMatch && !demo && <Backdrop squad={behind()} party={proud} />}
       {screen.at === 'select' && (
         <Select
           squad={squad}
@@ -163,6 +184,7 @@ export default function App() {
           onPlay={() => play(squad)}
           onDuel={(e) => play(squad, { name: e.name, run: e.run! })}
           onLesson={() => setScreen({ at: 'lesson', id: ++ids, then: null })}
+          onVersus={() => versus([squad, SQUADS[(SQUADS.indexOf(squad) + 1) % SQUADS.length]])}
           onMake={() => setScreen({ at: 'make' })}
           onFresh={() => fresh(SQUADS[0])}
         />
@@ -207,6 +229,26 @@ export default function App() {
           onNext={() => play(next)}
           onMake={() => setScreen({ at: 'make' })}
           onHome={() => setScreen({ at: 'select' })}
+        />
+      )}
+      {screen.at === 'versus' && (
+        <Versus
+          key={screen.id}
+          squads={screen.squads}
+          seed={screen.seed}
+          onDone={(match) => setScreen({ at: 'versusEnd', match })}
+          onLeave={home}
+        />
+      )}
+      {screen.at === 'versusEnd' && (
+        <DuelResults
+          match={screen.match}
+          onRematch={() => {
+            // Whoever hunted first now steers first.
+            const [a, b] = screen.match.hud.duel!.squads
+            versus([b, a])
+          }}
+          onHome={home}
         />
       )}
       {screen.at === 'make' && (

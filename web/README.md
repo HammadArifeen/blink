@@ -28,7 +28,9 @@ Small maps of earlier rounds stay on screen, so players can look for the pattern
 
 Saved scores keep the whole run. Press **Duel** beside a score to face the same match, with that player's traps shown after each round.
 
-You can play with a mouse, a touch screen or a keyboard: arrow keys or WASD to aim, Space or Enter to trap.
+**Two players** starts *Duel in the dark*. One person steers the squad with the keyboard and the other sets traps with the mouse. They swap after three rounds. It needs both a keyboard and a mouse, and duel scores don't go on the scoreboard.
+
+On your own, you can play with a mouse, a touch screen or a keyboard: arrow keys or WASD to aim, Space or Enter to trap.
 
 ## Make a squad
 
@@ -40,7 +42,7 @@ The squad joins the menu and counts how many players it fools. A player is foole
 
 Open `/?screen=board` in a second window of the same browser and drag it to another monitor. It shows the best scores for every squad and the players' squads that fooled the most people. It announces new scores and squads, offline.
 
-While somebody plays, that screen becomes a live view for the crowd, who can see the squad in the dark. Turn it so the player cannot see it. After 30 seconds without input on the menu, the game plays itself, silently, until somebody presses the screen. Results and practice return to the menu after 45 seconds. Either way the next player starts fresh, with the practice offered again. If somebody is already waiting, press **New player** on the menu.
+While somebody plays, that screen becomes a live view for the crowd, who can see the squad in the dark. Turn it so the player cannot see it. In a two-player duel, neither player should. After 30 seconds without input on the menu, the game plays itself, silently, until somebody presses the screen. Results and practice return to the menu after 45 seconds. Either way the next player starts fresh, with the practice offered again. If somebody is already waiting, press **New player** on the menu.
 
 ## Code
 
@@ -52,12 +54,13 @@ While somebody plays, that screen becomes a live view for the crowd, who can see
 | `src/game/sim.ts` | Movement and scoring. Positions depend only on the seed and the time. |
 | `src/game/bots.ts` | Scripted players for balancing, and the sample ghost. |
 | `src/game/match.ts` | The phases of a match. |
+| `src/game/steer.ts` | Movement of a squad that a person steers, and the duel's rounds. |
 | `src/game/lesson.ts` | The practice rounds. |
 | `src/game/read.ts` | Works out how well the player read the squad. |
 | `src/game/autoplay.ts` | Plays the demo. |
 | `src/game/live.ts` | Sends the match to the crowd's screen and rebuilds it there. |
 | `src/game/shapes.ts`, `buddy.ts` | The characters. |
-| `src/game/render.ts`, `sound.ts` | Drawing and sound. |
+| `src/game/render.ts`, `sky.ts`, `sound.ts` | Drawing and sound. |
 | `src/ui/` | Menu, match, results and scoreboard screens. |
 
 ## Check it

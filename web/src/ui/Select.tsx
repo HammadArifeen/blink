@@ -18,6 +18,7 @@ type Props = {
   onPlay: () => void
   onDuel: (e: Entry) => void
   onLesson: () => void
+  onVersus: () => void
   onMake: () => void
   /** Forgets the last player, so habits are secret and the practice returns. */
   onFresh: () => void
@@ -52,7 +53,7 @@ function Tile({ squad, note, beat, on, onPick }: TileProps) {
   )
 }
 
-export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, onMake, onFresh }: Props) {
+export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, onVersus, onMake, onFresh }: Props) {
   const [shelf, setShelf] = useState<'ours' | 'made'>(squad.made ? 'made' : 'ours')
   const record = made.find((m) => m.id === squad.id)
   return (
@@ -71,6 +72,9 @@ export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, o
         <div className="actions">
           <button className="go" onClick={onPlay} autoFocus>
             Play {squad.name}
+          </button>
+          <button className="second" onClick={onVersus}>
+            Two players
           </button>
           <button className="quiet" onClick={onLesson}>
             How to play
@@ -106,7 +110,7 @@ export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, o
             </button>
           </div>
         )}
-        <div className="roster">
+        <div className="roster-box"><div className="roster">
           {shelf === 'ours'
             ? SQUADS.map((s, i) => (
                 <Tile key={s.id} squad={s} note={THREAT[s.threat]} beat={i} on={s.id === squad.id} onPick={onPick} />
@@ -119,7 +123,7 @@ export function Select({ squad, known, made, onPick, onPlay, onDuel, onLesson, o
               <span className="squad-name">Make a squad</span>
             </button>
           )}
-        </div>
+        </div></div>
       </section>
       <a className="quiet corner" href="?screen=board" target="_blank" rel="noreferrer">
         Open the scoreboard screen

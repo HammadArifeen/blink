@@ -1,4 +1,6 @@
 import type { Match } from '../game/match.ts'
+import { sound } from '../game/sound.ts'
+import type { Move } from '../game/steer.ts'
 
 const MOVES: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -62,6 +64,62 @@ export function keyboard(match: Match) {
       going += dt
       const reach = ((SLOW + (FAST - SLOW) * Math.min(1, going / RAMP)) * dt) / Math.hypot(x, y)
       match.steer(x * reach, y * reach)
+    },
+    stop() {
+      removeEventListener('keydown', press)
+      removeEventListener('keyup', release)
+      removeEventListener('blur', lost)
+    },
+  }
+}
+
+export type Rider = {
+  lane: (way: -1 | 1) => void
+  move: (move: Move) => void
+  /** Whether the key meant something. If not, the browser may use it. */
+  enter: () => boolean
+  /** The way the squad is heading on screen. */
+  way: () => -1 | 1
+  /** Whether the runner's keys are in use right now. */
+  live: () => boolean
+}
+
+/** Steers a squad. Every letter makes the same sound, so a key that does nothing is a bluff. */
+export function runnerKeys(rider: Rider) {
+  let held: string[] = []
+  const press = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'Enter') {
+      if (!e.repeat && rider.enter()) e.preventDefault()
+      return
+    }
+    const moves = e.code in MOVES || e.code === 'Space'
+    if (!rider.live() || !(moves || e.code.startsWith('Key'))) return
+    e.preventDefault()
+    if (e.repeat) return
+    sound.tap()
+    const [x, y] = MOVES[e.code] ?? [0, 0]
+    if (y) rider.lane(y as -1 | 1)
+    if (x || e.code === 'Space') held.push(e.code)
+  }
+  const release = (e: KeyboardEvent) => {
+    // Space would otherwise click whichever button was used last.
+    if (e.code === 'Space' && rider.live()) e.preventDefault()
+    held = held.filter((code) => code !== e.code)
+  }
+  const lost = () => {
+    held = []
+  }
+  addEventListener('keydown', press)
+  addEventListener('keyup', release)
+  addEventListener('blur', lost)
+  return {
+    step() {
+      // The key pressed last wins.
+      const code = held.at(-1)
+      if (!code) rider.move('jog')
+      else if (code === 'Space') rider.move('freeze')
+      else rider.move(MOVES[code][0] === rider.way() ? 'sprint' : 'back')
     },
     stop() {
       removeEventListener('keydown', press)

@@ -2,7 +2,8 @@ import type { Pt } from './maps.ts'
 import type { RoundPlan, RoundResult, Trap } from './sim.ts'
 import type { Squad } from './squads.ts'
 
-export type Phase = 'intro' | 'card' | 'glimpse' | 'dark' | 'replay' | 'snap' | 'done'
+/** `ready` is only in duels: it waits until both players say so. */
+export type Phase = 'ready' | 'intro' | 'card' | 'glimpse' | 'dark' | 'replay' | 'snap' | 'done'
 
 export const REPLAY = 1.8
 
@@ -30,6 +31,7 @@ export type Scene = {
 /** Simulation time: what moment of the round the runners are at. */
 export function clockAt(phase: Phase, t: number, plan: RoundPlan): number {
   switch (phase) {
+    case 'ready':
     case 'intro':
     case 'card':
       return 0

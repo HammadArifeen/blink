@@ -27,8 +27,10 @@ Shared run configurations in [`.run`](.run) give WebStorm one button for each jo
 
 **A scoreboard that only worked when empty.** It looked fine in early checks. Filled with scores for every squad, it ran off the bottom of the screen, where nobody at a booth could scroll. We now test it full.
 
+**A runner who can always dodge.** In the two-player mode, a runner who sees a trap appear can simply turn around. So their keys lock shortly before the lights come on, and both players see that moment marked on the timer. To set the trap sizes, a scripted hunter played against random steering. Wide traps won 81% of rounds, and small ones worth three times as much won 50%.
+
 **One server at a time.** WebStorm's **Play Blink** button failed at first because the agent had left its own server running on the same project. The fix was to share the one that WebStorm starts.
 
 ## What the AI could not do
 
-It could not tell us whether the game is fun. Scripted players know the answers, so they prove that the game is fair and nothing more.
+It could not tell us whether the game is fun, or what happens when two real people try to fool each other. Scripted players know the answers, so they prove that the game is fair and nothing more.

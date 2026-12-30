@@ -34,7 +34,10 @@ const Note = memo(function Note({ plan, traps, color }: { plan: RoundPlan; traps
   )
 })
 
-export function Notes({ plans, traps, color }: { plans: RoundPlan[]; traps: Trap[][]; color: string }) {
+type Props = { plans: RoundPlan[]; traps: Trap[][]; color: string; places?: number }
+
+/** `places` is how many rounds there can be to look back on. */
+export function Notes({ plans, traps, color, places = ROUNDS - 1 }: Props) {
   return (
     <aside className="notes" aria-label="What they did in earlier rounds">
       <h3 className={plans.length ? undefined : 'blank'}>What they did</h3>
@@ -46,7 +49,7 @@ export function Notes({ plans, traps, color }: { plans: RoundPlan[]; traps: Trap
           </li>
         ))}
         {/* Empty places hold the space, so the map never shifts when a note arrives. */}
-        {Array.from({ length: ROUNDS - 1 - plans.length }, (_, i) => (
+        {Array.from({ length: places - plans.length }, (_, i) => (
           <li key={`blank${i}`} className="blank" aria-hidden="true" />
         ))}
       </ol>

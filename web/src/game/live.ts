@@ -1,11 +1,13 @@
 import type { Recipe } from './custom.ts'
 import { squadFrom } from './custom.ts'
-import type { Match } from './match.ts'
+import type { Match, Player } from './match.ts'
 import type { Phase, Scene } from './scene.ts'
 import { clockAt, isLit } from './scene.ts'
 import type { LaneCount, RoundPlan, RoundResult, Trap } from './sim.ts'
 import { countLanes, planRound, scoreRound } from './sim.ts'
 import type { Squad } from './squads.ts'
+import type { Order } from './steer.ts'
+import { planDuel } from './steer.ts'
 import { squadById } from './squads.ts'
 
 /**
@@ -27,6 +29,23 @@ export type Live = {
   aim: Scene['aim']
   score: number
   wins: boolean[]
+  duel?: LiveDuel
+}
+
+/** What a duel adds. Orders are enough to rebuild where a steered squad went. */
+export type LiveDuel = {
+  squads: [Sent, Sent]
+  hunter: Player
+  scores: [number, number]
+  committed: boolean
+  orders: Order[]
+}
+type Sent = { id: string; made?: Recipe }
+
+export function received({ id, made }: Sent): Squad {
+  const squad = made ? squadFrom(made) : squadById(id)
+  if (!squad) throw new Error(`Unknown squad: ${id}`)
+  return squad
 }
 
 const CHANNEL = 'blink.live'
@@ -35,6 +54,8 @@ const EVERY = 0.1
 export function liveOf(m: Match, id: string): Live {
   const round = m.plan.index
   const before = m.recording.traps[round - 1]
+  const { duel } = m.hud
+  const sent = (s: Squad): Sent => ({ id: s.id, made: s.made })
   return {
     id,
     squad: m.squad.id,
@@ -49,6 +70,15 @@ export function liveOf(m: Match, id: string): Live {
     aim: m.aim,
     score: m.hud.score,
     wins: m.hud.log.map((r) => r.won),
+    duel: duel
+      ? {
+          squads: [sent(duel.squads[0]), sent(duel.squads[1])],
+          hunter: duel.hunter,
+          scores: duel.scores,
+          committed: duel.committed,
+          orders: m.plan.herd!.orders,
+        }
+      : undefined,
   }
 }
 
@@ -79,7 +109,7 @@ export function receive(on: (live: Live | null) => void): () => void {
 /** Rebuilds the match on the other screen and keeps it moving between messages. */
 export class Mirror implements Scene {
   readonly id: string
-  readonly squad: Squad
+  squad: Squad
   plan: RoundPlan
   phase: Phase
   t: number
@@ -91,21 +121,22 @@ export class Mirror implements Scene {
   result: RoundResult | null = null
 
   constructor(live: Live) {
-    const squad = live.made ? squadFrom(live.made) : squadById(live.squad)
-    if (!squad) throw new Error(`Unknown squad: ${live.squad}`)
     this.id = live.id
-    this.squad = squad
-    this.plan = planRound(squad, live.seed, live.round, live.lanes)
+    this.squad = received({ id: live.squad, made: live.made })
+    this.plan = this.planFor(live)
     this.phase = live.phase
     this.t = live.t
     this.apply(live)
   }
 
   apply(live: Live) {
-    if (live.round !== this.plan.index) {
-      this.plan = planRound(this.squad, live.seed, live.round, live.lanes)
-      this.landed = []
-    }
+    const newRound = live.round !== this.plan.index
+    if (newRound) this.landed = []
+    // Squads change at half time in a duel, and while the players are still choosing.
+    if (live.squad !== this.squad.id) this.squad = received({ id: live.squad, made: live.made })
+    // A new order may belong to a moment we already drew, so the round is run again with it.
+    const herd = this.plan.herd
+    if (newRound || (herd && herd.orders.length !== live.duel!.orders.length)) this.plan = this.planFor(live)
     // Our own clock runs on between messages. Only correct it when it has drifted.
     if (live.phase !== this.phase || Math.abs(live.t - this.t) > 0.25) this.t = live.t
     this.phase = live.phase
@@ -113,12 +144,26 @@ export class Mirror implements Scene {
     this.landed = live.traps.map((_, i) => this.landed[i] ?? this.age)
     this.ghostTraps = live.ghostTraps
     this.aim = live.aim
+    this.follow()
     this.result = this.phase === 'replay' || this.phase === 'snap' ? scoreRound(this.plan, this.traps) : null
   }
 
   step(dt: number) {
     this.age += dt
     this.t += dt
+    this.follow()
+  }
+
+  private planFor(live: Live): RoundPlan {
+    return live.duel
+      ? planDuel(live.seed, live.round, live.duel.orders)
+      : planRound(this.squad, live.seed, live.round, live.lanes)
+  }
+
+  /** Runs a steered squad up to now, and to the end once every order is in. */
+  private follow() {
+    const over = this.phase === 'replay' || this.phase === 'snap'
+    this.plan.herd?.until(over ? this.plan.lock + 2 : this.clock)
   }
 
   get clock(): number {

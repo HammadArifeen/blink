@@ -3,6 +3,7 @@ import type { Live } from '../game/live.ts'
 import { squadFrom } from '../game/custom.ts'
 import { receive } from '../game/live.ts'
 import { SQUADS } from '../game/squads.ts'
+import { Backdrop } from './Backdrop.tsx'
 import { Buddy } from './Buddy.tsx'
 import { Crowd } from './Crowd.tsx'
 import type { Made } from './made.ts'
@@ -68,6 +69,7 @@ export function BoardScreen() {
   const sly = [...made].sort((a, b) => b.fooled - a.fooled || b.at - a.at).slice(0, STRIP)
   return (
     <main className="wall">
+      <Backdrop dark />
       <header>
         <h1>Blink</h1>
         <p key={latest?.at}>{latest?.text ?? 'Who reads them best?'}</p>

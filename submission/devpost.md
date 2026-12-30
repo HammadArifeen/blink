@@ -12,10 +12,10 @@ One look, then the lights go out. Trap them where they'll be.
 
 ## Links
 
-- Repository: (after publishing)
-- Demo: (after publishing)
+- Repository: https://github.com/HammadArifeen/blink
+- Demo: https://hammadarifeen.github.io/blink/
 - Video: (after uploading to YouTube)
-- Bonus prize: link to `AI_SHOWCASE.md` in the repository
+- Bonus prize: https://github.com/HammadArifeen/blink/blob/main/AI_SHOWCASE.md
 
 ## Description
 
@@ -41,7 +41,14 @@ Your eyes won't save you, because every squad has a habit. Redline sprints the m
 **For the next player**
 
 - Build your own squad: choose where it goes and what it does in the dark, then hand over. The scoreboard shows how many people it has fooled.
-- Duel any saved run on the same match.
+- Take on any saved run on the same match.
+
+**For two players: Duel in the dark**
+
+- One person steers the squad with the keyboard. The other hunts it with the mouse. Neither can see it.
+- Near the end the runner's keys lock, so the hunter gets a fair chance to strike.
+- Every key makes the same sound, so the runner can bluff.
+- They swap after three rounds. At the end, the game tells each player if they had a habit of their own.
 
 **For the people running the booth**
 
@@ -60,7 +67,7 @@ Nine squads, five maps and 15 player-made habits. All characters, maps and sound
 
 **Making it work for a line of people.** The crowd's screen gives spectators a secret to keep. Player-made squads give people a reason to come back and see who they fooled.
 
-**Making it reliable.** All movement depends only on a seed and the time, so replays, duels and the second screen always match. There is no server. 21 automated tests cover the rules, the fairness of every habit, the demo and the second screen.
+**Making it reliable.** All movement depends only on a seed and the time, so replays, saved runs and the second screen always match. In the two-player mode it also depends on the runner's key presses, and the second screen receives those. There is no server. 30 automated tests cover the rules, the fairness of every habit, the two-player mode, the demo and the second screen.
 
 ## JetBrains tools
 
@@ -74,6 +81,7 @@ The code was written with an AI agent, Claude Code, under the entrant's directio
 2. Press **Play Redline**. The practice takes under a minute, or choose **Skip practice**.
 3. For the crowd's screen, choose **Open the scoreboard screen** on the menu. Keep that window visible in the same browser while you play.
 4. After a match, choose **Make your own squad**.
+5. With somebody next to you, choose **Two players** on the menu. It takes about two and a half minutes.
 
 ## Built with
 
