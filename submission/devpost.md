@@ -14,7 +14,7 @@ One look, then the lights go out. Trap them where they'll be.
 
 - Repository: https://github.com/HammadArifeen/blink
 - Demo: https://hammadarifeen.github.io/blink/
-- Video: (after uploading to YouTube)
+- Video: https://youtu.be/m0u8cMY3hEY
 - Bonus prize: https://github.com/HammadArifeen/blink/blob/main/AI_SHOWCASE.md
 
 ## Description
@@ -78,6 +78,8 @@ Nine squads, five maps and 15 player-made habits. All characters, maps and sound
 **WebStorm 2026.3.2** was used to open and run the project, play the game, and check it. Shared run configurations in the repository start the game (**Play Blink**) and run the tests, lint and build together (**Check everything**).
 
 The code was written with an AI agent, Claude Code, under the entrant's direction. `AI_SHOWCASE.md` and `web/DECISIONS.md` in the repository record who did what.
+
+The agent also made the video. It shows the real game with its own sound, played by a script, with simulated phones and a computer-made voice.
 
 ## How to test it
 

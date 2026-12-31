@@ -1,5 +1,7 @@
 # Video script
 
+This was the plan for filming with real people. The finished video uses almost the same words, with a computer voice and scripted players, and runs 2 minutes 6 seconds. Keep this in case you want to film your own version.
+
 Target: 2 minutes 48 seconds. Judges can stop watching at 3:00.
 
 Record the real game with its own sound. Don't add music, logos or other brands. Showing WebStorm is fine. Read the words in your own voice, at a normal pace.

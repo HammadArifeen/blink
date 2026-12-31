@@ -7,7 +7,7 @@ One person directed Blink, and an AI agent wrote the code. This page explains wh
 | Tool | Used for |
 |---|---|
 | **WebStorm 2026.3.2** | Opening and running the project, playing the game, and running the tests, lint and build together |
-| **Claude Code** | Writing the code, tests and documents, and suggesting features |
+| **Claude Code** | Writing the code, tests and documents, suggesting features, and making the video |
 
 Shared run configurations in [`.run`](.run) give WebStorm one button for each job. **Play Blink** starts the game. **Play Blink with phones** also lets phones on the same Wi-Fi join. **Check everything** runs the tests, lint and build side by side.
 
@@ -32,6 +32,8 @@ Shared run configurations in [`.run`](.run) give WebStorm one button for each jo
 **Phones that must not know too much.** In a duel with phones, the hunter's phone could give the runner away if it received the squad's position, even without drawing it. So the shared screen removes that before sending, along with which footstep was faked. A test plays a whole duel from two simulated phones and checks every message the hunter gets.
 
 **One server at a time.** WebStorm's **Play Blink** button failed at first because the agent had left its own server running on the same project. The fix was to share the one that WebStorm starts.
+
+**A video on a slow computer.** The agent recorded the real game one frame at a time, so the video stays smooth however long each frame takes. A script plays the matches, the phones are simulated, and the voice is computer-made. In the first take, two rounds had no traps in them. Recording the crowd's window had taken focus from the player's, and the game lets go of a held trap when that happens.
 
 ## What the AI could not do
 

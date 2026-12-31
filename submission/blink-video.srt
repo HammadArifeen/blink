@@ -1,0 +1,147 @@
+1
+00:00:00,410 --> 00:00:02,390
+You can see exactly where they are.
+
+2
+00:00:02,390 --> 00:00:04,020
+The person playing can't.
+
+3
+00:00:04,020 --> 00:00:05,370
+And you're not allowed to tell them.
+
+4
+00:00:07,370 --> 00:00:10,090
+This is Blink, a booth game about reading your opponent.
+
+5
+00:00:13,950 --> 00:00:15,670
+A booth has two audiences:
+
+6
+00:00:15,670 --> 00:00:18,760
+the person playing, and everybody waiting in line.
+
+7
+00:00:18,760 --> 00:00:21,320
+Most quick games only entertain the first.
+
+8
+00:00:22,530 --> 00:00:24,690
+You get one look. The lights go out.
+
+9
+00:00:24,690 --> 00:00:25,850
+They keep moving.
+
+10
+00:00:25,850 --> 00:00:29,190
+You have three traps, and five seconds, to put them where they'll be.
+
+11
+00:00:30,680 --> 00:00:33,030
+Trust your eyes, and they swing to the other side.
+
+12
+00:00:34,380 --> 00:00:36,880
+They do it again. Your notes give them away:
+
+13
+00:00:36,880 --> 00:00:38,960
+they always finish on the opposite side.
+
+14
+00:00:40,000 --> 00:00:41,760
+So you know which bridge they need.
+
+15
+00:00:41,760 --> 00:00:43,680
+Swipe across it, and it shuts.
+
+16
+00:00:43,680 --> 00:00:44,720
+Hear them knock?
+
+17
+00:00:44,720 --> 00:00:46,950
+They have to turn back, straight into your trap.
+
+18
+00:00:53,340 --> 00:00:55,730
+A tap lights a flare. There they are!
+
+19
+00:00:55,730 --> 00:00:58,400
+But the light makes them bolt, so aim ahead.
+
+20
+00:00:58,400 --> 00:01:01,930
+The longer you hold, the smaller the trap, and the more it pays.
+
+21
+00:01:02,460 --> 00:01:04,900
+In the last round, they might break the habit.
+
+22
+00:01:04,900 --> 00:01:06,690
+Then the game tells you when you cracked it,
+
+23
+00:01:06,690 --> 00:01:09,080
+and what trusting the glimpse would have caught.
+
+24
+00:01:09,110 --> 00:01:11,120
+That's a real competitive skill.
+
+25
+00:01:11,120 --> 00:01:15,170
+Teams study recorded matches to learn what an opponent always does.
+
+26
+00:01:15,650 --> 00:01:16,840
+Then it's your turn.
+
+27
+00:01:16,840 --> 00:01:20,530
+Build a squad with your own habit, hand over, and see who you can fool.
+
+28
+00:01:28,760 --> 00:01:31,750
+The scoreboard keeps count, so you have a reason to come back.
+
+29
+00:01:32,890 --> 00:01:36,150
+Or play each other, with your phones as secret controllers.
+
+30
+00:01:36,150 --> 00:01:38,160
+Only one of you can see the squad.
+
+31
+00:01:38,160 --> 00:01:40,650
+Fake a footstep, and send them the wrong way.
+
+32
+00:01:43,250 --> 00:01:45,240
+At a booth, it needs no internet.
+
+33
+00:01:45,240 --> 00:01:47,540
+And when nobody's there, it plays itself.
+
+34
+00:01:48,780 --> 00:01:52,270
+An AI agent wrote the code, under the entrant's direction.
+
+35
+00:01:52,270 --> 00:01:55,320
+It was run, played and checked in WebStorm.
+
+36
+00:01:55,320 --> 00:01:58,970
+Scripted players test every habit, to make sure it can be learned.
+
+37
+00:02:01,670 --> 00:02:03,890
+Blink. One look. Then, where will they be?
